@@ -1,0 +1,10 @@
+# Build outputs & runtime state
+dist/
+data/
+*.log
+*.zip
+*.tar.gz
+packages/fly.lan/bin/
+packages/fly.lan/agent/
+packages/fly.lan/SIGNATURE
+.DS_Store

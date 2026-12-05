@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlyLan 局域网远控</title>
+<style>
+/* @flybutter:theme */
+body { margin: 0; padding: 24px; background: var(--fb-bg); color: var(--fb-text); font: 14px/1.5 var(--fb-font); }
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.top h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.top .sub { color: var(--fb-muted); font-size: 13px; margin-top: 2px; }
+.top .grow { flex: 1; }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 14px; border: 1px solid var(--fb-line);
+  background: var(--fb-card); color: var(--fb-text-2); font: inherit; font-size: 13.5px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: #cbd5e1; }
+.btn.primary { background: var(--fb-green); border-color: var(--fb-green); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: var(--fb-green-hover); }
+.btn.small { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.btn.ghost-danger { color: var(--fb-red-text); }
+.btn:disabled { opacity: .55; cursor: default; }
+.panel { background: var(--fb-card); border: 1px solid var(--fb-line); padding: 18px; }
+.panel h2 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
+.panel .hint { color: var(--fb-muted); font-size: 12.5px; margin: 0 0 14px; }
+.fb-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.table-wrap { overflow-x: auto; }
+.fb-table td.name { font-weight: 600; color: var(--fb-text); }
+.fb-table td .pc { display: block; font-weight: 400; color: var(--fb-faint); font-size: 12px; }
+.fb-table td.mono { font-family: var(--fb-mono); font-size: 12px; }
+.fb-table td.ops { text-align: right; white-space: nowrap; }
+.fb-table td.ops .btn + .btn { margin-left: 6px; }
+.empty { padding: 28px 10px; text-align: center; color: var(--fb-muted); }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.step { border: 1px solid var(--fb-line-soft); background: var(--fb-soft); border-radius: var(--fb-radius-inner, 12px); padding: 12px 14px; }
+.step b { display: block; font-size: 13px; margin-bottom: 3px; }
+.step span { color: var(--fb-muted); font-size: 12.5px; }
+.step .num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--fb-green-soft); color: var(--fb-green-text); font-size: 12px; font-weight: 700; margin-right: 6px; }
+.kv { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px 10px; align-items: center; font-size: 13px; }
+.kv .k { color: var(--fb-muted); }
+.kv input { width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; border: 1px solid var(--fb-line); border-radius: var(--fb-radius-sm, 8px); font: 12.5px var(--fb-mono); color: var(--fb-text-2); background: var(--fb-soft); }
+.row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.note { font-size: 12.5px; color: var(--fb-muted); }
+.linkbox { display: none; margin-top: 10px; }
+.linkbox.show { display: block; }
+.mask { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+.mask.show { display: flex; }
+.dialog { background: var(--fb-card); width: min(420px, 100%); box-sizing: border-box; }
+.dialog h2 { margin: 0 0 6px; }
+.dialog p { margin: 0 0 14px; color: var(--fb-muted); font-size: 13px; }
+.dialog input { width: 100%; box-sizing: border-box; height: 36px; padding: 0 10px; border: 1px solid var(--fb-line); border-radius: var(--fb-radius-md, 10px); font: inherit; }
+.dialog .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.toast { position: fixed; z-index: 30; display: none; }
+.ver { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ver .fb-pill { font-family: var(--fb-font); }
+.upd-err { display: block; color: var(--fb-red-text); font-family: var(--fb-font); font-size: 12px; max-width: 220px; white-space: normal; }
+.warnbar { border: 1px solid var(--fb-line); background: var(--fb-soft); padding: 10px 14px; font-size: 13px; color: var(--fb-text-2); display: none; }
+.warnbar.show { display: block; }
+.toast.show { display: flex; }
+.relay-state { font-size: 13.5px; color: var(--fb-text-2); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.relay-state b { color: var(--fb-text); }
+.relay-ports { margin-top: 10px; border: 1px solid var(--fb-line); background: var(--fb-soft); padding: 10px 14px; font-size: 13px; color: var(--fb-text-2); display: none; }
+.relay-ports.show { display: block; }
+.relay-ports code { font-family: var(--fb-mono); font-size: 12.5px; background: var(--fb-card); border: 1px solid var(--fb-line); padding: 1px 6px; }
+.relay-form { margin-top: 14px; display: flex; gap: 10px 14px; align-items: flex-end; flex-wrap: wrap; }
+.relay-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--fb-muted); }
+.relay-form input { height: 34px; padding: 0 10px; border: 1px solid var(--fb-line); border-radius: var(--fb-radius-sm, 8px); font: 13px var(--fb-font); color: var(--fb-text); background: var(--fb-card); box-sizing: border-box; }
+.relay-form #relayHost { width: 220px; }
+.relay-form #relayCap { width: 90px; }
+.relay-form .unit { display: inline-flex; align-items: center; gap: 6px; color: var(--fb-text-2); }
+.relay-form .note { flex-basis: 100%; }
+.relay-form .chk { flex-direction: row; align-items: center; gap: 8px; height: 34px; font-size: 13.5px; color: var(--fb-text); font-weight: 600; cursor: pointer; }
+.relay-form .chk input { width: 16px; height: 16px; margin: 0; }
+.relay-form input[type="time"] { width: 110px; }
+.relay-form #alertGrace { width: 70px; }
+.alert-pcs { margin-top: 14px; }
+.alert-pcs-title { font-size: 12.5px; color: var(--fb-muted); margin-bottom: 6px; }
+.alert-pcs-list { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.alert-pcs-list label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--fb-text-2); cursor: pointer; }
+.alert-pcs-list .none { font-size: 13px; color: var(--fb-muted); }
+.sw-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sw-stat { font: inherit; text-align: left; width: 100%; box-sizing: border-box; color: inherit; min-width: 0; }
+button.sw-stat { cursor: pointer; transition: box-shadow .15s, border-color .15s; }
+button.sw-stat:hover { box-shadow: var(--fb-shadow-hover); }
+.sw-stat .fb-tile svg { display: block; }
+.fb-tile.muted { background: var(--fb-soft); color: var(--fb-faint); }
+.pc-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.pc-head .hint { margin: 0; }
+.pc-head .grow { flex: 1; }
+.pc-count { font-weight: 500; color: var(--fb-muted); font-size: 13px; margin-left: 4px; }
+.pc-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pc-tools input { height: 32px; width: 200px; padding: 0 10px; border: 1px solid var(--fb-line); border-radius: var(--fb-radius-sm, 8px); font: 13px var(--fb-font); color: var(--fb-text); background: var(--fb-card); box-sizing: border-box; }
+.pc-tools input:focus, .relay-form input:focus { outline: none; border-color: var(--fb-green); box-shadow: 0 0 0 3px var(--fb-green-soft); }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--fb-radius-md, 10px); background: var(--fb-soft); border: 1px solid var(--fb-line-soft); }
+.seg button { border: 0; background: transparent; padding: 3px 10px; border-radius: var(--fb-radius-sm, 8px); font: 12.5px var(--fb-font); color: var(--fb-muted); cursor: pointer; }
+.seg button.on { background: var(--fb-card); color: var(--fb-text); font-weight: 600; box-shadow: var(--fb-shadow-xs); }
+.pc-table td { vertical-align: middle; }
+.pc-name { font-weight: 600; color: var(--fb-text); }
+.pc-sub { display: block; color: var(--fb-faint); font-size: 12px; }
+.pc-chips { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: 1px; }
+.pc-chips .fb-pill { font-size: 11px; padding: 0 6px; }
+.pc-off td { color: var(--fb-muted); }
+.pc-off .pc-name { color: var(--fb-text-2); }
+.pc-addr { font-family: var(--fb-mono); font-size: 12px; color: var(--fb-text-2); }
+.pc-media { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pc-media small { color: var(--fb-faint); font-size: 11.5px; }
+.pc-ver { font-family: var(--fb-mono); font-size: 12px; color: var(--fb-faint); }
+.pc-table td.ops { text-align: right; white-space: nowrap; }
+.pc-table td.ops .btn + .btn { margin-left: 6px; }
+.pc-table tr.pc-row { cursor: default; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--fb-line); margin: -4px 0 16px; overflow-x: auto; }
+.tabs button { border: 0; background: none; padding: 8px 14px 10px; font: 600 13.5px var(--fb-font); color: var(--fb-muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.tabs button:hover { color: var(--fb-text); }
+.tabs button.on { color: var(--fb-green-text); border-bottom-color: var(--fb-green); }
+.tabs button .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--fb-green); margin-left: 6px; vertical-align: 2px; }
+.tab { display: none; }
+.tab.on { display: block; }
+.tab > .hint { margin-top: 0; }
+@media (max-width: 960px) {
+  .sw-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  body { padding: 16px; }
+  .steps { grid-template-columns: 1fr; }
+  .pc-tools, .pc-tools input { width: 100%; }
+  .pc-table th:nth-child(3), .pc-table td:nth-child(3), .pc-table th:nth-child(5), .pc-table td:nth-child(5) { display: none; }
+  .kv { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>FlyLan 局域网远控</h1>
+      <div class="sub">一页同时监看局域网内所有电脑的实时画面，点开即 1080p60 低延迟远控；外网访问自动切换外网模式。</div>
+    </div>
+    <div class="grow"></div>
+    <button class="btn" id="copyWall" type="button">复制监看链接</button>
+    <button class="btn" id="openControl" type="button" title="点开一台电脑后可以用它的键盘鼠标">打开远程控制</button>
+    <button class="btn primary" id="openWall" type="button">打开多屏监看</button>
+  </div>
+  <div class="linkbox panel" id="wallLinkBox">
+    <div class="kv"><span class="k">监看链接</span><input id="wallLink" readonly><button class="btn small" id="wallLinkCopy" type="button">复制</button></div>
+    <div class="note" style="margin-top:8px">放到监控屏或大屏电脑浏览器里打开即可。这个链接只能看、不能控制。链接一直在用就一直有效，一周没人打开会失效；可在下方「链接管理」里收回。</div>
+  </div>
+
+  <div class="fb-stats sw-stats">
+    <button class="fb-stat sw-stat" type="button" data-goto="pcs"><i class="fb-tile green" id="sOnlineTile"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></i><div class="fb-stat-body"><span class="fb-stat-value" id="sOnline">–</span><span class="fb-stat-label" id="sOnlineLabel">在线电脑</span></div></button>
+    <div class="fb-stat sw-stat"><i class="fb-tile blue"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></i><div class="fb-stat-body"><span class="fb-stat-value" id="sViewers">–</span><span class="fb-stat-label">正在观看</span></div></div>
+    <button class="fb-stat sw-stat" type="button" data-goto="alerts"><i class="fb-tile" id="sAlertTile"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></i><div class="fb-stat-body"><span class="fb-stat-value" id="sAlert">–</span><span class="fb-stat-label" id="sAlertLabel">掉线提醒</span></div></button>
+    <button class="fb-stat sw-stat" type="button" data-goto="relay"><i class="fb-tile" id="sRelayTile"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></i><div class="fb-stat-body"><span class="fb-stat-value" id="sRelay">–</span><span class="fb-stat-label" id="sRelayLabel">外网观看</span></div></button>
+  </div>
+
+  <div class="panel" id="pcsPanel">
+    <div class="pc-head">
+      <div><h2>电脑 <span class="pc-count" id="pcCount"></span></h2>
+        <p class="hint" id="pcHint">装了被控端的电脑。被控端跟着插件自动更新。</p></div>
+      <div class="grow"></div>
+      <div class="pc-tools" id="pcTools">
+        <input id="pcSearch" type="search" placeholder="搜名称、计算机名、IP" aria-label="搜索电脑">
+        <div class="seg" id="pcFilter" role="group" aria-label="筛选"><button data-f="all" class="on" type="button">全部</button><button data-f="online" type="button">在线</button><button data-f="offline" type="button">离线</button></div>
+      </div>
+    </div>
+    <div class="warnbar" id="oldBar" style="margin-bottom:12px"></div>
+    <div class="table-wrap">
+      <table class="fb-table pc-table">
+        <thead><tr><th>电脑</th><th>状态</th><th>局域网地址</th><th>画面</th><th>被控端</th><th></th></tr></thead>
+        <tbody id="rows"><tr><td colspan="6" class="empty">读取中…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel tabs-panel" id="setPanel">
+    <div class="tabs" role="tablist" id="tabs">
+      <button type="button" role="tab" data-tab="alerts">掉线提醒</button>
+      <button type="button" role="tab" data-tab="relay">外网观看</button>
+      <button type="button" role="tab" data-tab="add">添加电脑</button>
+      <button type="button" role="tab" data-tab="links">链接管理</button>
+    </div>
+
+    <section class="tab" data-tab="alerts" id="alertPanel">
+      <p class="hint">在线的电脑在提醒时段内掉线（死机、断网、被关机），超过设定的分钟数就发到消息中心并响铃；恢复在线后消息自动消失。一直没开机的电脑不算掉线。</p>
+      <div class="relay-state" id="alertState">读取中…</div>
+      <div class="relay-form">
+        <label class="chk"><input type="checkbox" id="alertOn"> 打开掉线提醒</label>
+        <label><span>提醒时段</span><span class="unit"><input id="alertFrom" type="time"> 到 <input id="alertTo" type="time"></span></label>
+        <label><span>掉线多久才提醒</span><span class="unit"><input id="alertGrace" type="number" min="1" max="120" step="1"> 分钟</span></label>
+        <button class="btn primary" id="alertSave" type="button">保存</button>
+        <span class="note">时段可以跨过半夜，例如 09:00 到 02:00；两个都空着就是全天。非工作时段会关机的电脑，结束时间要设在关机之前。默认掉线 3 分钟才提醒（重启一般 1～2 分钟就回来）。铃声可以在「设置 → 铃声」里换。</span>
+      </div>
+      <div class="alert-pcs">
+        <div class="alert-pcs-title">不提醒的电脑（勾上的掉线也不提醒）</div>
+        <div class="alert-pcs-list" id="alertPCs"></div>
+      </div>
+    </section>
+
+    <section class="tab" data-tab="relay" id="relayPanel">
+      <p class="hint">在局域网外打开 FlyLan 时，画面先尝试从电脑直连过来（不经过服务器）；手机流量、企业内网等直连不通的场景，经过中心服务器中转，会占用中心带宽。</p>
+      <div class="relay-state" id="relayState">读取中…</div>
+      <div class="relay-ports" id="relayPorts"></div>
+      <div class="relay-form" id="relayForm">
+        <label><span>中转地址</span><input id="relayHost" maxlength="253" placeholder="默认用中心的地址"></label>
+        <label><span>中转限速</span><span class="unit"><input id="relayCap" type="number" min="0" max="1000" step="1"> Mbps</span></label>
+        <button class="btn primary" id="relaySave" type="button">保存</button>
+        <span class="note">限速是所有中转画面加起来的上限，0 为不限。超过时画面自动降清晰度，不影响中心的其他业务。中心的域名走了 CDN 或代理时，中转地址填服务器的公网 IP。</span>
+      </div>
+    </section>
+
+    <section class="tab" data-tab="add">
+      <p class="hint">在要看的 Windows 电脑上装被控端。安装包里已经写好本中心的地址和令牌。</p>
+      <div class="steps">
+        <div class="step"><b><span class="num">1</span>下载安装包</b><span>约 7 MB，下载链接 1 小时内有效，可以拷到 U 盘给多台电脑用。</span></div>
+        <div class="step"><b><span class="num">2</span>解压后双击 install.bat</b><span>需要管理员权限：装到 C:\FlyLan，放行防火墙，装成系统服务（开机即在线，登录界面、锁屏和 UAC 也能看到和控制）。</span></div>
+        <div class="step"><b><span class="num">3</span>回到这里</b><span>几秒后电脑就会出现在上面的列表和多屏界面中。卸载用同一文件夹里的 uninstall.bat。</span></div>
+      </div>
+      <div class="row-actions">
+        <button class="btn primary" id="download" type="button">下载被控端安装包</button>
+        <button class="btn" id="showManual" type="button">手动安装用的地址和令牌</button>
+        <span class="note" id="dlNote"></span>
+      </div>
+      <div class="linkbox" id="manualBox">
+        <div class="kv">
+          <span class="k">服务器地址</span><input id="mServer" readonly><button class="btn small" data-copy="mServer" type="button">复制</button>
+          <span class="k">令牌</span><input id="mToken" readonly><button class="btn small" data-copy="mToken" type="button">复制</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab" data-tab="links">
+      <p class="hint">监看链接不需要登录，谁拿到都能看。「可控制」链接还能操作电脑，只在这里打开、不提供复制，半天不用或满 7 天自动失效。链接外流时收回：已打开的页面会立即断开，之后要从这里重新打开。</p>
+      <div class="row-actions">
+        <button class="btn ghost-danger" id="revokeControl" type="button">收回可控制链接</button>
+        <button class="btn ghost-danger" id="revoke" type="button">收回所有访问链接</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="mask" id="renameMask">
+  <div class="dialog panel">
+    <h2>改名</h2>
+    <p id="renamePc"></p>
+    <input id="renameInput" maxlength="40" placeholder="留空恢复为计算机名">
+    <div class="acts"><button class="btn" id="renameCancel" type="button">取消</button><button class="btn primary" id="renameOk" type="button">保存</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const PLUGIN = "fly.lan";
+const $ = (id) => document.getElementById(id);
+function pageId() {
+  const parts = location.pathname.split("/");
+  const i = parts.indexOf("pages");
+  return i !== -1 && parts[i + 1] ? decodeURIComponent(parts[i + 1]) : "plugin:" + PLUGIN;
+}
+const pending = new Map();
+let rpcSeq = 0;
+window.addEventListener("message", (e) => {
+  const m = e.data;
+  if (!m || m.type !== "radar-plugin-response" || !pending.has(m.id)) return;
+  const p = pending.get(m.id);
+  pending.delete(m.id);
+  clearTimeout(p.timer);
+  if (m.ok) p.resolve(m.result);
+  else p.reject(new Error(typeof m.error === "string" ? m.error : (m.error && m.error.message) || "操作失败"));
+});
+function invoke(action, payload) {
+  return new Promise((resolve, reject) => {
+    const id = "sw_" + (++rpcSeq);
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error("操作超时，请重试")); }, 20000);
+    pending.set(id, { resolve, reject, timer });
+    window.parent.postMessage({ type: "radar-plugin-invoke", id, plugin: PLUGIN, page: pageId(), action, payload: payload || {} }, "*");
+  });
+}
+function errText(e) { let m = (e && e.message) || String(e || ""); const i = m.lastIndexOf("desc = "); if (i >= 0) m = m.slice(i + 7).replace(/"?\}+\s*$/, ""); return m.trim() || "操作失败"; }
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = (n) => String(n).padStart(2, "0");
+function when(ms) {
+  if (!ms) return "–";
+  const d = new Date(ms), now = new Date();
+  const s = Math.round((now - d) / 1000);
+  if (s < 60) return "刚刚";
+  if (s < 3600) return Math.floor(s / 60) + " 分钟前";
+  if (d.toDateString() === now.toDateString()) return "今天 " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  return (d.getMonth() + 1) + "-" + d.getDate() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+let toastTimer;
+function toast(text, kind) {
+  const t = $("toast");
+  t.textContent = text;
+  t.className = "toast show " + (kind || "success");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = "toast"; }, 2600);
+}
+
+// The console's address: plugin pages are served with Referrer-Policy
+// origin, so the referrer is exactly the origin the operator is using.
+function consoleOrigin() {
+  try { return new URL(document.referrer).origin; } catch { return ""; }
+}
+
+const encNames = { h264_nvenc: "N 卡硬件", h264_amf: "AMD 硬件", h264_qsv: "核显硬件", h264_mf: "系统硬件", libx264: "CPU" };
+const srcNames = { ddagrab: "DXGI", gdigrab: "GDI", test: "测试画面" };
+let state = { agents: [] };
+
+function semver(v) {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-[a-z]+\.(\d+))?$/.exec(String(v || ""));
+  if (!m) return null;
+  return [+m[1], +m[2], +m[3], m[4] === undefined ? 1e9 : +m[4]];
+}
+function older(a, b) {
+  const x = semver(a), y = semver(b);
+  if (!x || !y) return false;
+  for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] < y[i];
+  return false;
+}
+// All FlyLan builds support signed self-updates and remote control.
+const selfUpdating = () => true;
+
+function versionCell(a) {
+  let h = '<span class="ver">';
+  const behind = a.version && state.agentVersion && older(a.version, state.agentVersion);
+  h += '<span class="pc-ver" title="被控端版本">' + esc(a.version || "–") + "</span>";
+  if (behind) {
+    h += selfUpdating(a)
+      ? (a.online ? '<span class="fb-pill warn">' + esc(a.updateStatus || "更新中") + "</span>" : '<span class="fb-pill">上线后更新</span>')
+      : '<span class="fb-pill warn" title="这个版本还不会自动更新，重新下载安装包装一次，以后就自动更新了">需重装一次</span>';
+  }
+  h += "</span>";
+  if (a.updateError) h += '<span class="upd-err" title="' + esc(a.updateError) + '">更新失败：' + esc(a.updateError) + "</span>";
+  return h;
+}
+
+// 画面: encoder + capture in one pill. CPU encoding is the slow path, so it
+// is amber with the reason in the tooltip.
+const hwEnc = { h264_nvenc: 1, h264_amf: 1, h264_qsv: 1, h264_mf: 1 };
+function mediaCell(a) {
+  if (!a.encoder && !a.source) return '<span class="pc-ver">–</span>';
+  const enc = encNames[a.encoder] || a.encoder || "–";
+  const cpu = a.encoder === "libx264";
+  const pill = cpu
+    ? '<span class="fb-pill warn" title="没找到能用的显卡硬件编码，用 CPU 压画面：CPU 占用高一些、延迟略大。N 卡需要 531 以上驱动；无硬件编码器的老显卡可在画质设置里单独设为 30 帧。">CPU 编码</span>'
+    : '<span class="fb-pill' + (hwEnc[a.encoder] ? " good" : "") + '">' + esc(enc) + "</span>";
+  const src = srcNames[a.source] || a.source;
+  return '<span class="pc-media">' + pill + (src ? '<small title="采集方式">' + esc(src) + "</small>" : "") + "</span>";
+}
+
+// LAN address: the agent's own host (port dropped). The public IP the
+// center sees is the same for every PC in the shop, so it goes in the
+// tooltip and once in the header hint.
+function lanHost(a) {
+  const l = (a.lan || [])[0];
+  if (!l) return "";
+  const m = /^\[?([^\]]+?)\]?:\d+$/.exec(l);
+  return m ? m[1] : l;
+}
+function ago(ms) {
+  if (!ms) return "";
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return "刚刚";
+  if (s < 3600) return Math.floor(s / 60) + " 分钟前";
+  if (s < 86400) return Math.floor(s / 3600) + " 小时前";
+  return when(ms);
+}
+
+let pcFilter = "all";
+function matches(a, q) {
+  if (pcFilter === "online" && !a.online) return false;
+  if (pcFilter === "offline" && a.online) return false;
+  if (!q) return true;
+  return [a.alias, a.name, lanHost(a), a.addr].some((v) => String(v || "").toLowerCase().includes(q));
+}
+const sortName = (a, b) => (b.online - a.online) || pcName(a).localeCompare(pcName(b), "zh-CN", { numeric: true });
+
+function setTile(id, tone) { $(id).className = "fb-tile " + tone; }
+function renderStats() {
+  const list = state.agents || [];
+  const on = list.filter((a) => a.online).length;
+  $("sOnline").textContent = list.length ? on + " / " + list.length : "0";
+  $("sOnlineLabel").textContent = list.length && on < list.length ? "在线电脑 · " + (list.length - on) + " 台离线" : "在线电脑";
+  setTile("sOnlineTile", !list.length ? "muted" : on < list.length ? "amber" : "green");
+  $("sViewers").textContent = state.viewers ?? "–";
+  const al = state.alerts;
+  if (!al) { $("sAlert").textContent = "–"; setTile("sAlertTile", "muted"); }
+  else if (!al.enabled) { $("sAlert").textContent = "未开启"; $("sAlertLabel").textContent = "掉线提醒"; setTile("sAlertTile", "muted"); }
+  else {
+    const n = (al.active || []).length;
+    $("sAlert").textContent = n ? n + " 台掉线" : "已开启";
+    $("sAlertLabel").textContent = "掉线提醒 · " + (al.from && al.to && al.from !== al.to ? al.from + "–" + al.to : "全天");
+    setTile("sAlertTile", n ? "red" : "violet");
+  }
+  const r = state.relay || {};
+  if (r.state === "noports" || !r.state) { $("sRelay").textContent = "未开启"; $("sRelayLabel").textContent = "外网观看"; setTile("sRelayTile", "muted"); }
+  else if (r.state === "error") { $("sRelay").textContent = "没启动"; $("sRelayLabel").textContent = "外网观看"; setTile("sRelayTile", "amber"); }
+  else {
+    const n = (r.stats || {}).allocations || 0;
+    $("sRelay").textContent = n ? "中转 " + n + " 路" : "已开启";
+    $("sRelayLabel").textContent = "外网观看";
+    setTile("sRelayTile", "blue");
+  }
+}
+
+function render() {
+  const list = state.agents || [];
+  renderStats();
+  const old = list.filter((a) => a.version && !selfUpdating(a));
+  const bar = $("oldBar");
+  if (old.length) {
+    bar.textContent = old.length + " 台电脑的被控端是旧版本（" + old.slice(0, 4).map((a) => a.alias || a.name).join("、") + (old.length > 4 ? " 等" : "") +
+      "），不能远程控制、也不会自动更新。下载新的安装包在这些电脑上再装一次（双击 install.bat 覆盖安装即可），以后就自动更新了。";
+    bar.classList.add("show");
+  } else if (state.signed === false && list.length) {
+    bar.textContent = "这个插件包没有签名，被控端不会自动更新。从插件市场安装的版本会自动更新。";
+    bar.classList.add("show");
+  } else bar.classList.remove("show");
+
+  $("pcCount").textContent = list.length ? list.length + " 台" : "";
+  $("pcTools").hidden = list.length < 2;
+  const pubs = [...new Set(list.map((a) => a.addr).filter(Boolean))];
+  $("pcHint").textContent = "装了被控端的电脑，被控端跟着插件自动更新。" + (pubs.length === 1 ? "出口公网 IP：" + pubs[0] + "。" : "");
+  if (!list.length) {
+    $("rows").innerHTML = '<tr><td colspan="6" class="empty">还没有电脑。在下面「添加电脑」里下载被控端，装到要看的电脑上。</td></tr>';
+    return;
+  }
+  const q = $("pcSearch").value.trim().toLowerCase();
+  const shown = list.filter((a) => matches(a, q)).sort(sortName);
+  if (!shown.length) {
+    $("rows").innerHTML = '<tr><td colspan="6" class="empty">没有符合的电脑</td></tr>';
+    return;
+  }
+  const skip = new Set((state.alerts && state.alerts.enabled && state.alerts.skip) || []);
+  $("rows").innerHTML = shown.map((a) => {
+    const chips = [];
+    if (skip.has(a.id)) chips.push('<span class="fb-pill" title="掉线提醒里设了不提醒">不提醒</span>');
+    if (a.mode === "task") chips.push('<span class="fb-pill warn" title="没装成系统服务（安装时没有管理员权限），只在有人登录后才在线，锁屏、登录界面和 UAC 弹窗看不到。用管理员身份重新运行 install.bat 就好。">登录后才在线</span>');
+    const name = '<span class="pc-name">' + esc(pcName(a)) + "</span>" + (chips.length ? '<span class="pc-chips">' + chips.join("") + "</span>" : "") +
+      (a.alias && a.name ? '<span class="pc-sub">' + esc(a.name) + "</span>" : "");
+    const status = a.online
+      ? '<span class="fb-pill good"><i class="fb-dot"></i>在线</span>'
+      : '<span class="fb-pill"><i class="fb-dot"></i>离线</span>' + (a.lastSeen ? '<span class="pc-sub" title="' + esc(when(a.lastSeen)) + '">' + esc(ago(a.lastSeen)) + "</span>" : "");
+    const host = lanHost(a);
+    const addr = host || a.addr ? '<span class="pc-addr" title="' + esc(a.addr ? "公网 " + a.addr : "") + '">' + esc(host || a.addr) + "</span>" : '<span class="pc-ver">–</span>';
+    const ops = [];
+    if (a.online) {
+      ops.push('<button class="btn small" data-view="' + esc(a.id) + '" type="button" title="打开多屏视图并放大这台电脑">查看</button>');
+      if (a.control) ops.push('<button class="btn small" data-ctl="' + esc(a.id) + '" type="button" title="打开远程控制，操作这台电脑的键鼠">控制</button>');
+    }
+    ops.push('<button class="btn small" data-rename="' + esc(a.id) + '" type="button">改名</button>');
+    if (!a.online) ops.push('<button class="btn small ghost-danger" data-forget="' + esc(a.id) + '" type="button">移除</button>');
+    return '<tr class="pc-row' + (a.online ? "" : " pc-off") + '">' +
+      "<td>" + name + "</td><td>" + status + "</td><td>" + addr + "</td><td>" + (a.online ? mediaCell(a) : '<span class="pc-ver">–</span>') + "</td>" +
+      "<td>" + versionCell(a) + '</td><td class="ops">' + ops.join("") + "</td></tr>";
+  }).join("");
+}
+$("pcSearch").addEventListener("input", render);
+$("pcFilter").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-f]");
+  if (!b) return;
+  pcFilter = b.dataset.f;
+  for (const x of $("pcFilter").children) x.classList.toggle("on", x === b);
+  render();
+});
+
+// Settings tabs; the open tab lives in the hash (localStorage throws on the
+// plugin page's opaque origin).
+let tabPicked = false;
+function showTab(name, user) {
+  if (user) tabPicked = true;
+  for (const b of document.querySelectorAll("#tabs [data-tab]")) { b.classList.toggle("on", b.dataset.tab === name); b.setAttribute("aria-selected", b.dataset.tab === name); }
+  for (const t of document.querySelectorAll("section.tab")) t.classList.toggle("on", t.dataset.tab === name);
+  if (user) { try { history.replaceState(null, "", "#tab=" + name); } catch {} }
+}
+$("tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab, true); });
+document.addEventListener("click", (e) => {
+  const g = e.target.closest("[data-goto]");
+  if (!g) return;
+  const to = g.dataset.goto;
+  const el = to === "pcs" ? $("pcsPanel") : $("setPanel");
+  if (to !== "pcs") showTab(to, true);
+  if (to === "pcs" && (state.agents || []).some((a) => !a.online)) { pcFilter = "offline"; for (const x of $("pcFilter").children) x.classList.toggle("on", x.dataset.f === "offline"); render(); }
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+(() => {
+  const h = new URLSearchParams(location.hash.slice(1)).get("tab");
+  if (h && document.querySelector('#tabs [data-tab="' + CSS.escape(h) + '"]')) showTab(h, true);
+  else showTab("alerts");
+})();
+
+function mbps(kbps) { return kbps >= 1000 ? (kbps / 1000).toFixed(1) + " Mbps" : Math.round(kbps) + " kbps"; }
+let relayFormSet = false;
+function renderRelay() {
+  const r = state.relay || {};
+  const st = $("relayState"), ports = $("relayPorts");
+  ports.classList.remove("show");
+  $("relayForm").style.display = r.state === "noports" ? "none" : "";
+  if (r.state === "noports") {
+    st.innerHTML = '<span class="fb-pill">未开启</span><span>中心内核要升级到 <b>v0.8.7</b> 以上（插件中心 → FlyButter）才能开外网中转。没开时只能在和电脑同一个局域网里看。</span>';
+    return;
+  }
+  if (!relayFormSet) {
+    relayFormSet = true;
+    $("relayHost").value = r.host || "";
+    $("relayHost").placeholder = r.envHost ? "默认 " + r.envHost : "中心的公网 IP 或域名";
+    $("relayCap").value = r.capKbps ? Math.round(r.capKbps / 100) / 10 : 0;
+  }
+  const portText = "UDP <code>" + esc(r.udp) + "</code>" + (r.tcp ? " 和 TCP <code>" + esc(r.tcp) + "</code>" : "");
+  if (r.state === "error") {
+    st.innerHTML = '<span class="fb-pill warn">没启动</span><span>' + esc(r.error || "正在启动…") + "</span>";
+  } else {
+    const s = r.stats || {};
+    const parts = ["中转地址 <b>" + esc(s.ip) + "</b>"];
+    parts.push(s.allocations ? "正在中转 <b>" + s.allocations + "</b> 路" : "现在没有中转");
+    if (s.allocations) parts.push("流量 <b>" + mbps(s.kbps || 0) + "</b>" + (r.capKbps ? " / 限速 " + mbps(r.capKbps) : ""));
+    else parts.push(r.capKbps ? "限速 " + mbps(r.capKbps) : "不限速");
+    if (s.dropped) parts.push('<span class="fb-pill warn">超过限速，画面已自动降低</span>');
+    parts.push(s.lastUsed ? "最近用过 " + when(s.lastUsed) : "还没用过");
+    st.innerHTML = '<span class="fb-pill good"><i class="fb-dot"></i>已开启</span><span>' + parts.join(" · ") + "</span>";
+  }
+  ports.innerHTML = "要在<b>云服务器的安全组（防火墙）</b>里放行 " + portText + "，来源 0.0.0.0/0。没放行时外网只能直连，手机流量等打不通的网络看不了。";
+  ports.classList.add("show");
+}
+$("relaySave").onclick = async () => {
+  const cap = Number($("relayCap").value);
+  if (!(cap >= 0 && cap <= 1000)) { toast("限速填 0 到 1000 之间的数", "error"); return; }
+  try {
+    state.relay = await invoke("wall.relay", { host: $("relayHost").value.trim(), capKbps: Math.round(cap * 1000) });
+    renderRelay(); renderStats();
+    toast("已保存");
+  } catch (e) { toast(errText(e), "error"); }
+};
+
+let alertFormSet = false;
+function pcName(a) { return a.alias || a.name || a.id; }
+function renderAlerts() {
+  const al = state.alerts;
+  if (!al) { $("alertState").textContent = "这个版本还没有掉线提醒"; return; }
+  if (!alertFormSet) {
+    alertFormSet = true;
+    $("alertOn").checked = !!al.enabled;
+    $("alertFrom").value = al.from || "";
+    $("alertTo").value = al.to || "";
+    $("alertGrace").value = al.graceMin || 3;
+    renderAlertPCs(al.skip || []);
+  } else if (alertPCsKey !== (state.agents || []).map((x) => x.id + "=" + pcName(x)).join(",")) {
+    // PCs came or went (or were renamed): redraw, keeping what is ticked now.
+    renderAlertPCs([...$("alertPCs").querySelectorAll("input:checked")].map((i) => i.dataset.id));
+  }
+  const period = al.from && al.to && al.from !== al.to ? al.from + " 到 " + al.to : "全天";
+  let html;
+  if (!al.enabled) html = '<span class="fb-pill">未开启</span><span>打开后，电脑掉线会发到消息中心并响铃。</span>';
+  else {
+    const parts = ["时段 <b>" + esc(period) + "</b>", "掉线 <b>" + (al.graceMin || 3) + "</b> 分钟后提醒"];
+    if ((al.skip || []).length) parts.push(al.skip.length + " 台不提醒");
+    html = '<span class="fb-pill good"><i class="fb-dot"></i>已开启</span><span>' + parts.join(" · ") + "</span>";
+    if ((al.active || []).length) {
+      html += '<span class="fb-pill warn">现在掉线：' + al.active.map((x) => esc(x.name) + "（" + new Date(x.since).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + " 起）").join("、") + "</span>";
+    }
+  }
+  if (al.error) html += '<span class="fb-pill warn">发不到消息中心：' + esc(al.error) + "</span>";
+  $("alertState").innerHTML = html;
+}
+let alertPCsKey = "";
+function renderAlertPCs(skip) {
+  alertPCsKey = (state.agents || []).map((x) => x.id + "=" + pcName(x)).join(",");
+  const list = (state.agents || []).slice().sort((a, b) => pcName(a).localeCompare(pcName(b), "zh-CN", { numeric: true }));
+  const box = $("alertPCs");
+  if (!list.length) { box.innerHTML = '<span class="none">还没有电脑</span>'; return; }
+  const on = new Set(skip);
+  box.innerHTML = list.map((a) => '<label><input type="checkbox" data-id="' + esc(a.id) + '"' + (on.has(a.id) ? " checked" : "") + "> " + esc(pcName(a)) + "</label>").join("");
+}
+$("alertSave").onclick = async () => {
+  const from = $("alertFrom").value, to = $("alertTo").value, grace = Number($("alertGrace").value);
+  if ((from === "") !== (to === "")) { toast("时段的开始和结束要一起填，或者都空着（全天）", "error"); return; }
+  if (!(grace >= 1 && grace <= 120)) { toast("掉线多久才提醒：1 到 120 分钟", "error"); return; }
+  const skip = [...$("alertPCs").querySelectorAll("input:checked")].map((i) => i.dataset.id);
+  try {
+    state.alerts = await invoke("wall.alerts", { alerts: { enabled: $("alertOn").checked, from, to, graceMin: Math.round(grace), skip } });
+    renderAlerts(); render();
+    toast("已保存");
+  } catch (e) { toast(errText(e), "error"); }
+};
+
+async function refresh() {
+  try {
+    state = await invoke("wall.state");
+    if (!tabPicked) { tabPicked = true; if (!(state.agents || []).length) showTab("add"); }
+    render(); renderRelay(); renderAlerts();
+  } catch (e) { $("rows").innerHTML = '<tr><td colspan="6" class="empty">' + esc(errText(e)) + "</td></tr>"; }
+}
+
+// window.open with "noopener" always returns null, so cut the opener by hand
+// and keep the return value to tell a blocked popup apart.
+function openTab(url) {
+  const w = window.open(url, "_blank");
+  if (w) { try { w.opener = null; } catch {} }
+  return w;
+}
+
+async function wallLink() {
+  const origin = consoleOrigin();
+  const r = await invoke("wall.open", { origin });
+  return (origin || "") + r.path;
+}
+
+$("openWall").onclick = async () => {
+  try {
+    const url = await wallLink();
+    const w = openTab(url);
+    if (!w) { $("wallLink").value = url; $("wallLinkBox").classList.add("show"); toast("浏览器拦截了新窗口，请用下面的链接打开", "error"); }
+  } catch (e) { toast(errText(e), "error"); }
+};
+$("openControl").onclick = async () => {
+  try {
+    const origin = consoleOrigin();
+    const r = await invoke("wall.control", { origin });
+    const w = openTab((origin || "") + r.path);
+    if (!w) toast("浏览器拦截了新窗口，请允许本站弹出窗口后再点一次", "error");
+  } catch (e) { toast(errText(e), "error"); }
+};
+// 查看/控制 on a row: the wall opens with that PC enlarged (#pc=, 0.12.0).
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-view],[data-ctl]");
+  if (!b) return;
+  const ctl = b.hasAttribute("data-ctl");
+  const id = ctl ? b.dataset.ctl : b.dataset.view;
+  try {
+    const origin = consoleOrigin();
+    const r = await invoke(ctl ? "wall.control" : "wall.open", { origin });
+    const w = openTab((origin || "") + r.path + "#pc=" + encodeURIComponent(id) + (ctl ? "&ctl=1" : ""));
+    if (!w) toast("浏览器拦截了新窗口，请允许本站弹出窗口后再点一次", "error");
+  } catch (err) { toast(errText(err), "error"); }
+});
+$("copyWall").onclick = async () => {
+  try {
+    $("wallLink").value = await wallLink();
+    $("wallLinkBox").classList.add("show");
+    copyInput("wallLink");
+  } catch (e) { toast(errText(e), "error"); }
+};
+$("wallLinkCopy").onclick = () => copyInput("wallLink");
+
+function copyInput(id) {
+  const el = $(id);
+  el.focus();
+  el.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch {}
+  toast(ok ? "已复制" : "已选中，按 Ctrl+C 复制", ok ? "success" : "error");
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-copy]");
+  if (b) copyInput(b.dataset.copy);
+});
+
+async function agentInfo() {
+  const origin = consoleOrigin();
+  const r = await invoke("wall.agent", { origin });
+  $("mServer").value = r.server || ("（本中心地址）" + r.prefix);
+  $("mToken").value = r.token;
+  return { url: (origin || "") + r.download };
+}
+$("download").onclick = async () => {
+  try {
+    const { url } = await agentInfo();
+    const w = openTab(url);
+    $("dlNote").innerHTML = w ? "已在新标签页打开下载页，下载会自动开始。" : '浏览器拦截了新窗口，<a href="' + esc(url) + '" target="_blank">点这里打开下载页</a>。';
+  } catch (e) { toast(errText(e), "error"); }
+};
+$("showManual").onclick = async () => {
+  try { await agentInfo(); $("manualBox").classList.toggle("show"); }
+  catch (e) { toast(errText(e), "error"); }
+};
+
+let renameID = "";
+document.addEventListener("click", async (e) => {
+  const r = e.target.closest("[data-rename]");
+  if (r) {
+    const a = state.agents.find((x) => x.id === r.dataset.rename);
+    if (!a) return;
+    renameID = a.id;
+    $("renamePc").textContent = "计算机名：" + a.name;
+    $("renameInput").value = a.alias || "";
+    $("renameMask").classList.add("show");
+    $("renameInput").focus();
+    return;
+  }
+  const f = e.target.closest("[data-forget]");
+  if (f) {
+    const a = state.agents.find((x) => x.id === f.dataset.forget);
+    if (!a || !confirm("从 FlyLan 移除「" + (a.alias || a.name) + "」？它重新连上后会再出现。")) return;
+    try { await invoke("wall.forget", { id: a.id }); toast("已移除"); refresh(); }
+    catch (err) { toast(errText(err), "error"); }
+  }
+});
+$("renameCancel").onclick = () => $("renameMask").classList.remove("show");
+$("renameOk").onclick = async () => {
+  try {
+    await invoke("wall.rename", { id: renameID, name: $("renameInput").value });
+    $("renameMask").classList.remove("show");
+    toast("已保存");
+    refresh();
+  } catch (e) { toast(errText(e), "error"); }
+};
+$("renameInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("renameOk").click(); if (e.key === "Escape") $("renameCancel").click(); });
+$("revokeControl").onclick = async () => {
+  if (!confirm("收回所有可控制链接？正在控制的页面会断开。只看链接不受影响。")) return;
+  try { const r = await invoke("wall.revokeControl"); toast("已收回 " + r.revoked + " 个可控制链接"); refresh(); }
+  catch (e) { toast(errText(e), "error"); }
+};
+$("revoke").onclick = async () => {
+  if (!confirm("收回所有访问链接？已打开的页面会断开，之后要从这里重新打开。")) return;
+  try { const r = await invoke("wall.revoke"); toast("已收回 " + r.revoked + " 个链接"); $("wallLinkBox").classList.remove("show"); refresh(); }
+  catch (e) { toast(errText(e), "error"); }
+};
+
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

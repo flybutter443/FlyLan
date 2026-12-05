@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package radar.plugin.v1;
+
+option go_package = "github.com/flybutter443/FlyLan/api/proto/plugin/v1;pluginv1";
+
+// PluginRuntime is spoken over a private local socket. The center never
+// exposes this service on a network listener.
+service PluginRuntime {
+  rpc Handshake(HandshakeRequest) returns (HandshakeResponse);
+  rpc Health(HealthRequest) returns (HealthResponse);
+  rpc Invoke(InvokeRequest) returns (InvokeResponse);
+  rpc Shutdown(ShutdownRequest) returns (ShutdownResponse);
+}
+
+message HandshakeRequest {
+  string id = 1;
+  string version = 2;
+  string protocol = 3;
+  bytes secret = 4;
+}
+message HandshakeResponse {
+  string id = 1;
+  string version = 2;
+  string protocol = 3;
+  bytes secret = 4;
+}
+message HealthRequest {}
+message HealthResponse { bool healthy = 1; string message = 2; }
+message InvokeRequest { string method = 1; bytes payload = 2; }
+message InvokeResponse { bytes payload = 1; }
+message ShutdownRequest {}
+message ShutdownResponse {}

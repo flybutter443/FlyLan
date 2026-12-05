@@ -1,0 +1,99 @@
+{
+  "apiVersion": "v1",
+  "id": "fly.lan",
+  "name": "FlyLan 局域网远控",
+  "version": "1.0.0",
+  "kernel": ">=0.8.7",
+  "runtime": 2,
+  "description": "局域网多机实时画面与低延迟远程控制：在被控 Windows 电脑安装被控端（控制台一键下载预配置安装包），一页同时监看多台电脑实时画面，点开任意一台 1080p60 高清查看与远程控制键鼠（支持硬件编码、独立画质调节、剪贴板同步、文件拖放与批量群发）。局域网内 WebRTC 直连不经服务器；外网访问自动切换自适应码率并支持中心 TURN 中转。被控端以 Windows 系统服务运行，支持开机在线、锁屏、登录界面与 UAC 弹窗控制，跟随插件自动签名更新，并支持自定义时段离线消息中心与铃声告警。",
+  "activation": "on-demand",
+  "binary": "bin/worker",
+  "permissions": [
+    "messages:publish",
+    "sounds"
+  ],
+  "contributes": {
+    "web": true,
+    "ports": {
+      "udp": 32,
+      "tcp": 1
+    },
+    "pages": [
+      {
+        "id": "plugin:fly.lan",
+        "label": "FlyLan 远控",
+        "path": "/plugins/fly.lan",
+        "icon": "▦",
+        "order": 800,
+        "entry": "ui/index.html",
+        "actions": [
+          {
+            "id": "wall.state",
+            "label": "查看电脑列表",
+            "method": "wall.state",
+            "readOnly": true
+          },
+          {
+            "id": "wall.open",
+            "label": "打开多屏监看",
+            "method": "wall.open"
+          },
+          {
+            "id": "wall.control",
+            "label": "打开远程控制",
+            "method": "wall.control"
+          },
+          {
+            "id": "wall.agent",
+            "label": "下载被控端",
+            "method": "wall.agent"
+          },
+          {
+            "id": "wall.rename",
+            "label": "电脑改名",
+            "method": "wall.rename"
+          },
+          {
+            "id": "wall.forget",
+            "label": "移除离线电脑",
+            "method": "wall.forget"
+          },
+          {
+            "id": "wall.relay",
+            "label": "设置外网中转",
+            "method": "wall.relay"
+          },
+          {
+            "id": "wall.revokeControl",
+            "label": "收回可控制链接",
+            "method": "wall.revokeControl",
+            "danger": true
+          },
+          {
+            "id": "wall.revoke",
+            "label": "收回所有访问链接",
+            "method": "wall.revoke",
+            "danger": true
+          },
+          {
+            "id": "wall.alerts",
+            "label": "设置掉线提醒",
+            "method": "wall.alerts"
+          }
+        ]
+      }
+    ],
+    "sounds": [
+      {
+        "id": "pc_offline",
+        "label": "电脑掉线",
+        "description": "FlyLan 在线电脑在提醒时段内离线超过设定分钟数时响铃一次（可在控制台「FlyLan 远控」页配置）。",
+        "detailLabel": "电脑",
+        "color": "rose",
+        "icon": "wifi",
+        "defaultSound": "builtin:dudu",
+        "order": 40
+      }
+    ]
+  }
+}

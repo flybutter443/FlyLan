@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlyLan 局域网远控</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2332d583'/%3E%3Cstop offset='1' stop-color='%23039855'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url%28%23g%29'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6.5' y='8' width='19' height='12.5' rx='2'/%3E%3Cpath d='M12 25h8M16 20.5V25'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <span class="brand-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+    <span>FlyLan 局域网远控</span>
+  </div>
+  <div class="count" id="count">连接中…</div>
+  <div class="spacer"></div>
+  <div class="seg" id="cols" role="group" aria-label="列数">
+    <button data-cols="auto" class="on">自动</button>
+    <button data-cols="3">3 列</button>
+    <button data-cols="4">4 列</button>
+    <button data-cols="5">5 列</button>
+    <button data-cols="6">6 列</button>
+  </div>
+  <div class="seg" id="net" role="group" aria-label="网络" title="自动：和电脑在同一个网络就走局域网（高清），不在就走外网（省流量，打不通时经过中心中转）">
+    <button data-net="auto" class="on">自动</button>
+    <button data-net="lan">局域网</button>
+    <button data-net="wan">外网</button>
+  </div>
+  <label class="switch"><input type="checkbox" id="onlyOnline"><i></i>只看在线</label>
+  <label class="switch"><input type="checkbox" id="showStats"><i></i>显示数据</label>
+  <button class="btn" id="qualBtn" hidden title="调整所有电脑的清晰度、帧率和码率">画质</button>
+  <button class="btn" id="selMode" hidden title="选几台电脑，一次把文件发给它们">选择</button>
+  <button class="btn" id="fsWall" title="全屏 (F)">全屏</button>
+  <div class="selbar" id="selBar" hidden><span id="selCount"></span><button class="btn small" id="selAll">全选</button><button class="btn small" id="selNone">清空</button></div>
+</header>
+
+<main class="wall" id="wall"></main>
+<div class="empty" id="empty" hidden>
+  <div class="empty-icon"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+  <div class="empty-title">还没有电脑连上来</div>
+  <div class="empty-sub">在控制台「FlyLan 远控」页面下载被控端安装包，在电脑上装好后会自动出现在这里。</div>
+</div>
+
+<div class="focus" id="focus" hidden>
+  <div class="focus-stage" id="fStage" tabindex="-1">
+    <video id="fVideo" muted autoplay playsinline></video>
+    <div class="focus-msg" id="fMsg" hidden></div>
+  </div>
+
+  <!-- the floating bar: which PC, control on/off, previous/next, close -->
+  <div class="fbar" id="fBar">
+    <button class="ibtn" id="fPrev" title="上一台 (←)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+    <span class="fbar-dot" id="fDot"></span>
+    <span class="fbar-name" id="fName"></span>
+    <span class="fbar-state" id="fState"></span>
+    <button class="btn primary small" id="fCtl" hidden title="用这台电脑的键盘鼠标">控制</button>
+    <button class="ibtn" id="fNext" title="下一台 (→)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+    <span class="fbar-sep"></span>
+    <button class="ibtn" id="fClose" title="关闭 (Esc)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+
+  <div class="fbar-catch" id="fCatch"></div>
+
+  <!-- 控制中心: everything else, folded away until asked for -->
+  <button class="cc-btn" id="ccBtn" title="控制中心"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>控制中心</span></button>
+  <div class="cc" id="cc" hidden>
+    <div class="cc-head">
+      <div class="cc-title">控制中心</div>
+      <span class="tag" id="fQuality">切换高清…</span>
+    </div>
+    <div class="cc-summary" id="fSummary"></div>
+    <div class="cc-down" id="fDown" hidden></div>
+    <div class="cc-hint" id="fHint" hidden></div>
+    <div class="cc-grid">
+      <button class="cc-item" id="fLock" hidden title="玩游戏时用：鼠标锁在画面里，按 Esc 解锁"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>锁定鼠标</span></button>
+      <button class="cc-item" id="fLockPC" hidden title="锁定这台电脑（等于在它上面按 Win+L；你自己按 Win+L 锁的是你自己的电脑）"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="13" rx="2"/><path d="M8 21h8M12 16v5"/><rect x="9" y="8.5" width="6" height="4.5" rx="1"/><path d="M10.5 8.5V7a1.5 1.5 0 0 1 3 0v1.5"/></svg><span>锁屏</span></button>
+      <button class="cc-item" id="fSAS" hidden title="在这台电脑上按 Ctrl+Alt+Del（登录界面、安全选项用；你自己按会被你的电脑拦下）"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Ctrl+Alt+Del</span></button>
+      <button class="cc-item" id="fQual" hidden title="单独调这台电脑的清晰度、帧率和码率"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M7 14v-4M12 14V8M17 14v-2M8 21h8"/></svg><span>画质</span></button>
+      <button class="cc-item" id="fFull" title="全屏 (F)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>全屏</span></button>
+      <button class="cc-item" id="fSendFiles" hidden title="选文件，发到这台电脑的桌面"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/></svg><span>发送文件</span></button>
+      <button class="cc-item" id="fSendDir" hidden title="选文件夹，发到这台电脑的桌面"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/><path d="M12 17v-6M9 14l3-3 3 3"/></svg><span>发送文件夹</span></button>
+    </div>
+    <div class="cc-keys" id="fKeys" hidden>
+      <div class="cc-sub">快捷键 <small>按在这台电脑上</small></div>
+      <div class="cc-keygrid" id="fKeyGrid"></div>
+      <div class="cc-keynote">「切换窗口」连点几下就往后切，停一秒松开；要挑窗口用「任务视图」再点。全屏控制时 Alt+Tab、Win 键也能直接按。</div>
+    </div>
+    <details class="cc-more" id="ccMore">
+      <summary>连接数据</summary>
+      <dl class="cc-stats" id="fStats"></dl>
+    </details>
+    <div class="cc-foot">复制粘贴：在你电脑上复制，到画面里按 Ctrl+V 就粘贴到这台电脑（复制的文件会发到鼠标所在的文件夹）；在这台电脑上复制的文字会自动到你电脑的剪贴板。<br>也可以把文件直接拖到画面上，松手处是桌面就放桌面，是文件夹窗口就放进那个文件夹。</div>
+  </div>
+</div>
+
+<div class="drop-hint" id="dropHint" hidden></div>
+<div class="drop-hint toast" id="toast" hidden></div>
+
+<div class="dlg-mask" id="sendDlg" hidden>
+  <div class="dlg">
+    <div class="dlg-title">发送文件</div>
+    <div class="dlg-sub" id="sendWhat"></div>
+    <label class="radio"><input type="radio" name="dest" id="sendDesk" checked> 放到每台电脑的桌面</label>
+    <label class="radio"><input type="radio" name="dest" id="sendDir"> 放到这个文件夹（没有会自动建）</label>
+    <input class="dlg-input" id="sendPath" placeholder="例如 D:\游戏\配置">
+    <div class="dlg-err" id="sendErr"></div>
+    <div class="dlg-note">同名文件不会覆盖，新文件自动改名为「xxx (1)」。</div>
+    <div class="dlg-acts"><button class="btn" id="sendCancel">取消</button><button class="btn primary" id="sendOk">发送</button></div>
+  </div>
+</div>
+
+<div class="dlg-mask" id="dirDlg" hidden>
+  <div class="dlg">
+    <div class="dlg-title">文件夹要再选一次</div>
+    <div class="dlg-sub" id="dirWhat"></div>
+    <div class="dlg-picked" id="dirPicked"></div>
+    <div class="dlg-note" id="dirOthers"></div>
+    <div class="dlg-acts"><button class="btn" id="dirCancel">取消</button><button class="btn" id="dirPick">选择文件夹</button><button class="btn primary" id="dirOk">发送</button></div>
+  </div>
+</div>
+
+<div class="dlg-mask" id="qualDlg" hidden>
+  <div class="dlg dlg-wide" role="dialog" aria-labelledby="qTitle">
+    <div class="q-top"><div class="dlg-title" id="qTitle">画质设置</div>
+      <label class="q-target">应用到 <select id="qTarget" aria-label="应用到"></select></label></div>
+    <div class="dlg-sub" id="qSub"></div>
+    <div class="q-grid" id="qGrid"></div>
+    <div class="q-est" id="qEst"></div>
+    <div class="dlg-note">清晰度是最高值，不会比电脑屏幕更清楚。CPU 编码的电脑跟不上时会自动降低帧率和清晰度；外网还会按网速自动降。<span id="qOld"></span></div>
+    <div class="dlg-err" id="qErr"></div>
+    <div class="dlg-acts"><button class="btn q-reset" id="qReset" title="四项都回到默认值">恢复默认</button><button class="btn" id="qCancel">取消</button><button class="btn primary" id="qOk">保存</button></div>
+  </div>
+</div>
+
+<div class="xfers" id="xfers" hidden>
+  <div class="xfers-head"><b>传文件</b><button class="ibtn small" id="xferClose" title="关闭"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div class="xfer-list" id="xferList"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

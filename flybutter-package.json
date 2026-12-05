@@ -1,0 +1,6 @@
+{
+  "id": "flylan",
+  "name": "FlyLan 局域网远控",
+  "description": "局域网多机实时画面矩阵与超低延迟 WebRTC 远程控制：一页同时监看所有 Windows 电脑，点开单台 1080p60 远程操控与拖放传文件，外网访问自动切换中转模式。",
+  "icon": "monitor"
+}
