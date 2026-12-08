@@ -381,6 +381,9 @@ func (s *Stream) encode(source string) (int, error) {
 			return n, err
 		}
 		n++
+		if n == 1 {
+			s.a.setSource(source)
+		}
 		now := time.Now()
 		meter.frame(now, fr.TS)
 		s.deliver(fr)

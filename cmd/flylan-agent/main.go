@@ -29,7 +29,7 @@ func main() {
 	name := flag.String("name", "", "name on the wall (default: computer name)")
 	ffmpeg := flag.String("ffmpeg", "", "ffmpeg path (default: next to this program, then PATH)")
 	encoder := flag.String("encoder", "", "force an encoder: h264_nvenc, h264_amf, h264_qsv, libx264 (default: probe)")
-	sources := flag.String("source", "", "capture sources to try, comma separated: ddagrab,gdigrab,test")
+	sources := flag.String("source", "", "capture sources to try, comma separated: ddagrab_gpu,ddagrab,gdigrab,test")
 	udp := flag.Int("udp-port", 9301, "single UDP port for WebRTC (0 = random)")
 	low := flag.String("low", "960x30x2000", "wall tiles: WIDTHxFPSxKBPS")
 	high := flag.String("high", "1920x60x8000", "enlarged view: WIDTHxFPSxKBPS")

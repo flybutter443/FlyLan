@@ -30,12 +30,29 @@ type Profile struct {
 // encoders (Intel iGPU, AMD, older NVIDIA); libx264 (CPU) always works.
 var encoderOrder = []string{"h264_nvenc", "h264_amf", "h264_qsv", "h264_mf", "libx264"}
 
-// Capture sources in the order they are tried on each platform. ddagrab is
-// DXGI desktop duplication (cheap, game friendly); gdigrab is the old GDI
-// path kept as a fallback for drivers where duplication fails. "test" is a
-// synthetic picture for development machines without a desktop.
-func defaultSources() []string {
+// supportsD3D11ZeroCopy reports whether encoder directly accepts AV_PIX_FMT_D3D11
+// (NV12) frames produced by ddagrab -> scale_d3d11 without a CPU hwdownload.
+func supportsD3D11ZeroCopy(encoder string) bool {
+	switch encoder {
+	case "h264_nvenc", "h264_amf", "h264_mf":
+		return true
+	default:
+		return false
+	}
+}
+
+// Capture sources in the order they are tried on each platform.
+// On Windows, ddagrab_gpu runs DXGI desktop duplication + D3D11 VideoProcessor
+// hardware scaling/color-conversion (scale_d3d11) directly in VRAM, feeding
+// NVENC/AMF/MF encoders with zero CPU download (and downloading compact NV12
+// for libx264). If a driver, hybrid-GPU setup, or custom ffmpeg lacks
+// scale_d3d11 / D3D11 encoder interop, Stream.run automatically falls back to
+// ddagrab (CPU hwdownload + swscale) and then gdigrab.
+func defaultSourcesFor(encoder string) []string {
 	if runtime.GOOS == "windows" {
+		if supportsD3D11ZeroCopy(encoder) || encoder == "libx264" {
+			return []string{"ddagrab_gpu", "ddagrab", "gdigrab"}
+		}
 		return []string{"ddagrab", "gdigrab"}
 	}
 	return []string{"test"}
@@ -108,6 +125,8 @@ func captureArgs(source string, fps int, mouse bool) (in []string, graphSrc, pre
 		m = "0"
 	}
 	switch source {
+	case "ddagrab_gpu":
+		return nil, "ddagrab=output_idx=0:draw_mouse=" + m + ":framerate=" + f, ""
 	case "ddagrab":
 		return nil, "ddagrab=output_idx=0:draw_mouse=" + m + ":framerate=" + f, "hwdownload,format=bgra,"
 	case "gdigrab":
@@ -115,6 +134,15 @@ func captureArgs(source string, fps int, mouse bool) (in []string, graphSrc, pre
 	default: // test: paced and stamped like ddagrab (needs a full ffmpeg)
 		return nil, "testsrc2=size=1920x1080:rate=" + f + ",realtime,setpts='(RTCTIME-RTCSTART)/(TB*1000000)'", ""
 	}
+}
+
+// gpuScaleFilter builds the D3D11 hardware scaling and BGRA->NV12 conversion
+// filter. scale_d3d11 evaluates width and height expressions without applying
+// -2 aspect-ratio adjustment, so both dimensions are computed explicitly as
+// proportional even integers that never upscale past the input width.
+func gpuScaleFilter(maxWidth int) string {
+	w := strconv.Itoa(maxWidth)
+	return "scale_d3d11=width='trunc(min(" + w + ",iw)/2)*2':height='trunc(ih*min(" + w + ",iw)/iw/2)*2':format=nv12"
 }
 
 // BuildArgs is the full ffmpeg command line for one profile. The output is
@@ -125,7 +153,22 @@ func captureArgs(source string, fps int, mouse bool) (in []string, graphSrc, pre
 func BuildArgs(source, encoder string, p Profile) []string {
 	in, graphSrc, prefix := captureArgs(source, p.FPS, !p.NoMouse)
 	w := strconv.Itoa(p.Width)
-	chain := prefix + "scale=w='trunc(min(" + w + ",iw)/2)*2':h=-2:flags=" + scaleFlags(encoder) + ",format=" + pixFmt(encoder)
+	var chain string
+	if source == "ddagrab_gpu" {
+		switch {
+		case supportsD3D11ZeroCopy(encoder):
+			// Full GPU zero-copy: DXGI capture -> D3D11 VideoProcessor resize/NV12 -> HW encoder.
+			chain = gpuScaleFilter(p.Width)
+		case encoder == "libx264":
+			// GPU resize + BGRA->NV12 before downloading compact NV12 to system RAM for x264.
+			chain = gpuScaleFilter(p.Width) + ",hwdownload,format=nv12"
+		default:
+			// Defensive fallback for encoders that do not consume D3D11 surfaces directly.
+			chain = "hwdownload,format=bgra,scale=w='trunc(min(" + w + ",iw)/2)*2':h=-2:flags=" + scaleFlags(encoder) + ",format=" + pixFmt(encoder)
+		}
+	} else {
+		chain = prefix + "scale=w='trunc(min(" + w + ",iw)/2)*2':h=-2:flags=" + scaleFlags(encoder) + ",format=" + pixFmt(encoder)
+	}
 	args := []string{"-hide_banner", "-loglevel", "error", "-nostdin", "-fflags", "nobuffer"}
 	if graphSrc != "" {
 		args = append(args, "-filter_complex", graphSrc+","+chain+"[v]", "-map", "[v]")

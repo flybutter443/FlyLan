@@ -1,0 +1,48 @@
+--- a/libavfilter/vf_scale_d3d11.c
++++ b/libavfilter/vf_scale_d3d11.c
+@@ -25,6 +25,7 @@
+ #include "libavutil/pixdesc.h"
+ #include "compat/w32dlfcn.h"
+ 
++#include <initguid.h>
+ #include "libavutil/hwcontext.h"
+ #include "libavutil/hwcontext_d3d11va.h"
+ 
+@@ -222,7 +223,7 @@
+     int subIdx = (int)(intptr_t)in->data[1];
+ 
+     D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC inputViewDesc = {
+-        .FourCC = s->input_format,
++        .FourCC = 0,
+         .ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D,
+         .Texture2D.ArraySlice = subIdx
+     };
+@@ -340,13 +341,6 @@
+         return AVERROR(EINVAL);
+     }
+ 
+-    ///< Propagate hw_frames_ctx to output
+-    outl->hw_frames_ctx = av_buffer_ref(inl->hw_frames_ctx);
+-    if (!outl->hw_frames_ctx) {
+-        av_log(ctx, AV_LOG_ERROR, "Failed to propagate hw_frames_ctx to output\n");
+-        return AVERROR(ENOMEM);
+-    }
+-
+     ///< Initialize filter's hardware device context
+     if (!s->hw_device_ctx) {
+         AVHWFramesContext *in_frames_ctx = (AVHWFramesContext *)inl->hw_frames_ctx->data;
+@@ -379,10 +373,10 @@
+     frames_ctx->sw_format = s->format;
+     frames_ctx->width = s->width;
+     frames_ctx->height = s->height;
+-    frames_ctx->initial_pool_size = 10;
+-
+-    if (ctx->extra_hw_frames > 0)
+-        frames_ctx->initial_pool_size += ctx->extra_hw_frames;
++    /* Allocate single-slice pooled Texture2Ds (initial_pool_size = 0) so
++     * D3D11_VPOV_DIMENSION_TEXTURE2D output views and out->data[1]=0 match
++     * every pooled surface cleanly for nvenc, amf, and mf encoders. */
++    frames_ctx->initial_pool_size = 0;
+ 
+     AVD3D11VAFramesContext *frames_hwctx = frames_ctx->hwctx;
+     frames_hwctx->MiscFlags = 0;

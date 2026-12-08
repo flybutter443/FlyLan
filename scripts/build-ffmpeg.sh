@@ -44,6 +44,14 @@ if [ ! -f "$prefix/lib/libx264.a" ]; then
 fi
 
 cd ffmpeg
+if [ -f "$repo/scripts/patches/ffmpeg-scale-d3d11.patch" ]; then
+	if patch -p1 --dry-run -N --silent < "$repo/scripts/patches/ffmpeg-scale-d3d11.patch" >/dev/null 2>&1; then
+		patch -p1 -N < "$repo/scripts/patches/ffmpeg-scale-d3d11.patch"
+	elif ! patch -p1 --dry-run -R --silent < "$repo/scripts/patches/ffmpeg-scale-d3d11.patch" >/dev/null 2>&1; then
+		echo "failed to apply ffmpeg-scale-d3d11.patch" >&2
+		exit 1
+	fi
+fi
 PKG_CONFIG_PATH="$prefix/lib/pkgconfig" ./configure \
 	--target-os=mingw32 --arch=x86_64 --cross-prefix=$host- --pkg-config=pkg-config --pkg-config-flags=--static \
 	--extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib -static" \
@@ -53,7 +61,7 @@ PKG_CONFIG_PATH="$prefix/lib/pkgconfig" ./configure \
 	--enable-w32threads --enable-d3d11va --enable-ffnvcodec --enable-nvenc --enable-amf --enable-mediafoundation --enable-libx264 \
 	--enable-avdevice --enable-avfilter --enable-swscale \
 	--enable-indev=lavfi,gdigrab \
-	--enable-filter=ddagrab,hwdownload,format,scale,null,color,testsrc2,fps,setpts \
+	--enable-filter=ddagrab,scale_d3d11,hwdownload,hwupload,hwmap,format,scale,null,color,testsrc2,fps,setpts \
 	--enable-encoder=libx264,h264_nvenc,h264_amf,h264_mf \
 	--enable-decoder=wrapped_avframe,bmp,rawvideo \
 	--enable-muxer=flv,null \

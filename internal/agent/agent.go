@@ -105,13 +105,13 @@ func New(ctx context.Context, cfg Config) (*Agent, error) {
 		return nil, fmt.Errorf("ffmpeg not found (put ffmpeg next to the agent): %w", err)
 	}
 	a.ffmpeg = ff
-	a.sources = cfg.Sources
-	if len(a.sources) == 0 {
-		a.sources = defaultSources()
-	}
 	a.encoder = cfg.Encoder
 	if a.encoder == "" {
 		a.encoder = ProbeEncoder(ctx, ff, a.logf)
+	}
+	a.sources = cfg.Sources
+	if len(a.sources) == 0 {
+		a.sources = defaultSourcesFor(a.encoder)
 	}
 	a.logf("ffmpeg %s, encoder %s, sources %v", ff, a.encoder, a.sources)
 

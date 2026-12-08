@@ -302,7 +302,7 @@ function consoleOrigin() {
 }
 
 const encNames = { h264_nvenc: "N 卡硬件", h264_amf: "AMD 硬件", h264_qsv: "核显硬件", h264_mf: "系统硬件", libx264: "CPU" };
-const srcNames = { ddagrab: "DXGI", gdigrab: "GDI", test: "测试画面" };
+const srcNames = { ddagrab_gpu: "DXGI 零拷贝", ddagrab: "DXGI", gdigrab: "GDI", test: "测试画面" };
 let state = { agents: [] };
 
 function semver(v) {

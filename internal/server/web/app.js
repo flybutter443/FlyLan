@@ -605,7 +605,7 @@ function renderFocus() {
   if (s.jb) rows.push(['缓冲', Math.round(s.jb) + ' ms']);
   if (a.enc) rows.push(['编码', a.enc]);
   if (typeof a.lag === 'number' && t.state === 'live') rows.push(['编码排队', a.lag + ' ms']);
-  if (a.src) rows.push(['采集', a.src]);
+  if (a.src) rows.push(['采集', sourceLabel(a.src, a.enc)]);
   if (s.dec) rows.push(['解码', s.dec]);
   if (s.lost) rows.push(['丢包', String(s.lost)]);
   if (t.agent.version) rows.push(['被控端版本', t.agent.version]);
@@ -1310,6 +1310,13 @@ $('fSendDir').onclick = () => pickAndSend(true);
 const OFFLINE_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M3 3l18 18"/></svg>';
 
 function esc(v) { return String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function sourceLabel(src, enc) {
+  if (src === 'ddagrab_gpu') return /x264/.test(enc || '') ? 'DXGI 硬件缩放 (ddagrab_gpu)' : 'DXGI 显存零拷贝 (ddagrab_gpu)';
+  if (src === 'ddagrab') return 'DXGI (ddagrab)';
+  if (src === 'gdigrab') return 'GDI (gdigrab)';
+  return src;
+}
 
 // The encoder in words: CPU encoding is what makes a PC lag behind.
 function encoderLabel(enc) {
