@@ -156,14 +156,19 @@ func (t *tickets) saveLocked() {
 }
 
 type secrets struct {
+	mu         sync.Mutex
+	path       string
 	AgentToken string `json:"agentToken"`
 	// RelaySecret signs the relay's TURN credentials (0.7.0).
 	RelaySecret string `json:"relaySecret,omitempty"`
+	// StateToken authorises an external state-recognition service to call
+	// /api/state/* (1.1.0).
+	StateToken string `json:"stateToken,omitempty"`
 }
 
 func loadSecrets(dir string) *secrets {
 	p := filepath.Join(dir, "secrets.json")
-	s := &secrets{}
+	s := &secrets{path: p}
 	if b, err := os.ReadFile(p); err == nil {
 		_ = json.Unmarshal(b, s)
 	}
@@ -178,9 +183,39 @@ func loadSecrets(dir string) *secrets {
 			s.RelaySecret, changed = sec, true
 		}
 	}
+	if s.StateToken == "" {
+		if tok, err := randomHex(24); err == nil {
+			s.StateToken, changed = tok, true
+		}
+	}
 	if changed {
-		b, _ := json.MarshalIndent(s, "", "  ")
-		_ = os.WriteFile(p, b, 0o600)
+		s.saveLocked()
 	}
 	return s
+}
+
+func (s *secrets) saveLocked() {
+	b, _ := json.MarshalIndent(s, "", "  ")
+	tmp := s.path + ".tmp"
+	if os.WriteFile(tmp, b, 0o600) == nil {
+		_ = os.Rename(tmp, s.path)
+	}
+}
+
+func (s *secrets) stateToken() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.StateToken
+}
+
+func (s *secrets) resetStateToken() (string, error) {
+	tok, err := randomHex(24)
+	if err != nil {
+		return "", err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.StateToken = tok
+	s.saveLocked()
+	return tok, nil
 }

@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>屏幕墙状态识别服务</title>
+<style>
+:root {
+  --bg: #f8fafc; --card: #ffffff; --soft: #f1f5f9; --line: #e2e8f0; --line-2: #cbd5e1;
+  --text: #0f172a; --text-2: #334155; --muted: #64748b;
+  --accent: #059669; --accent-2: #047857; --accent-soft: #ecfdf5; --accent-border: #a7f3d0;
+  --info-soft: #eff6ff; --info-border: #bfdbfe; --info-text: #1d4ed8;
+  --warn-soft: #fffbeb; --warn-border: #fde68a; --warn-text: #b45309;
+  --bad-soft: #fef2f2; --bad-border: #fecaca; --bad-text: #b91c1c;
+  --shadow: 0 1px 3px rgba(15,23,42,.08);
+  --mono: ui-monospace, Consolas, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); }
+.brand { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.brand i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); display: inline-block; }
+.brand i.err { background: #dc2626; }
+.brand i.off { background: #94a3b8; }
+.tabs { display: inline-flex; padding: 3px; gap: 2px; border-radius: 9px; background: var(--soft); border: 1px solid var(--line); }
+.tabs button { border: 0; background: transparent; padding: 5px 12px; border-radius: 7px; font: 600 13px inherit; color: var(--muted); cursor: pointer; }
+.tabs button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+.grow { flex: 1; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid var(--line-2); background: var(--card); color: var(--text-2); font: 600 13px inherit; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--soft); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { background: var(--accent-2); }
+.btn.danger { color: var(--bad-text); border-color: var(--bad-border); background: var(--bad-soft); }
+.btn.small { height: 28px; padding: 0 9px; font-size: 12px; }
+main { max-width: 1320px; margin: 0 auto; padding: 18px 20px 40px; }
+.view { display: none; }
+.view.on { display: block; }
+.banner { padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 13px; border: 1px solid var(--line); background: var(--card); display: none; }
+.banner.show { display: block; }
+.banner.warn { background: var(--warn-soft); border-color: var(--warn-border); color: var(--warn-text); }
+.banner.bad { background: var(--bad-soft); border-color: var(--bad-border); color: var(--bad-text); }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  border: 1px solid var(--line); background: var(--soft); color: var(--text-2); white-space: nowrap; }
+.pill.good { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-2); }
+.pill.info { background: var(--info-soft); border-color: var(--info-border); color: var(--info-text); }
+.pill.warn { background: var(--warn-soft); border-color: var(--warn-border); color: var(--warn-text); }
+.pill.bad { background: var(--bad-soft); border-color: var(--bad-border); color: var(--bad-text); }
+.pill.muted { background: var(--soft); border-color: var(--line); color: var(--muted); }
+
+/* dashboard */
+.stats { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.stat-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; min-width: 120px; box-shadow: var(--shadow); }
+.stat-card b { display: block; font-size: 20px; line-height: 1.2; }
+.stat-card span { font-size: 12px; color: var(--muted); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); cursor: pointer; transition: transform .12s, box-shadow .12s; }
+.card:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(15,23,42,.1); }
+.card-img { position: relative; aspect-ratio: 16/9; background: #0f172a; overflow: hidden; }
+.card-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.card-img .badge { position: absolute; top: 8px; left: 8px; }
+.card-body { padding: 10px 12px; }
+.card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
+.card-meta { margin-top: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty { text-align: center; padding: 48px 16px; color: var(--muted); background: var(--card); border: 1px dashed var(--line-2); border-radius: 12px; }
+
+/* studio */
+.studio { display: grid; grid-template-columns: minmax(380px, 1.15fr) minmax(360px, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 980px) { .studio { grid-template-columns: 1fr; } }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); }
+.panel h2 { margin: 0 0 8px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.canvas-wrap { position: relative; margin-top: 10px; border-radius: 10px; overflow: hidden; background: #0f172a; border: 1px solid var(--line); user-select: none; }
+.canvas-wrap img { display: block; width: 100%; height: auto; pointer-events: none; }
+.canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+.roi-bar { margin-top: 10px; padding: 10px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); font-size: 12.5px; display: flex; flex-direction: column; gap: 8px; }
+.swatch { display: inline-block; width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,.2); vertical-align: -3px; margin-right: 4px; }
+.debug-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.debug-item { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 12.5px; background: var(--bg); }
+.debug-item.hit { background: var(--accent-soft); border-color: var(--accent-border); }
+
+/* rules */
+.rule-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.rule-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); }
+.rule-card.off { opacity: .6; }
+.rule-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rule-head b { font-size: 13.5px; }
+.rule-cond { margin-top: 6px; font-size: 12px; color: var(--text-2); font-family: var(--mono); word-break: break-all; }
+.rule-tpl { margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+.rule-tpl img { height: 34px; border-radius: 4px; border: 1px solid var(--line-2); }
+
+/* form */
+label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+input[type="text"], input[type="number"], input[type="password"], select, textarea {
+  font: 13px inherit; color: var(--text); background: var(--card); border: 1px solid var(--line-2); border-radius: 8px; padding: 6px 10px; }
+input[type="text"], input[type="number"], input[type="password"], select { height: 34px; }
+textarea { font-family: var(--mono); font-size: 12px; width: 100%; min-height: 220px; resize: vertical; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.form-stack { display: flex; flex-direction: column; gap: 10px; max-width: 680px; }
+.hint { font-size: 12px; color: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 9px 16px;
+  border-radius: 10px; font-size: 13px; display: none; z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.toast.show { display: block; }
+
+/* modal */
+.mask { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 40; }
+.mask.show { display: flex; }
+.dialog { width: min(560px, 100%); max-height: 90vh; overflow: auto; background: var(--card); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.dialog h3 { margin: 0; font-size: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i id="statusDot" class="off"></i>屏幕墙状态识别服务</div>
+  <div class="tabs" id="navTabs">
+    <button class="on" data-view="dash" type="button">实时看板</button>
+    <button data-view="studio" type="button">规则配置与框选</button>
+    <button data-view="settings" type="button">连接与模型</button>
+  </div>
+  <div class="grow"></div>
+  <span class="hint" id="pollInfo">等待连接…</span>
+  <button class="btn small" id="togglePoll" type="button">暂停轮询</button>
+  <button class="btn primary small" id="pollNow" type="button">立即识别</button>
+</header>
+
+<main>
+  <div class="banner" id="topBanner"></div>
+
+  <!-- Tab 1: 实时看板 -->
+  <section class="view on" id="view-dash">
+    <div class="stats" id="dashStats"></div>
+    <div class="cards" id="dashCards"></div>
+  </section>
+
+  <!-- Tab 2: 规则配置与框选调试 -->
+  <section class="view" id="view-studio">
+    <div class="studio">
+      <div class="panel">
+        <h2>
+          <span>画面抓帧与可视化框选</span>
+          <span class="hint" id="frameMeta">未抓帧</span>
+        </h2>
+        <div class="row">
+          <select id="agentSelect" style="min-width:180px"></select>
+          <button class="btn small" id="grabFresh" type="button">抓最新画面</button>
+          <button class="btn primary small" id="runDebug" type="button">用当前画面试跑规则</button>
+        </div>
+        <div class="canvas-wrap" id="canvasWrap">
+          <img id="previewImg" alt="选择一台在线电脑后点击抓最新画面">
+          <canvas id="overlay"></canvas>
+        </div>
+        <div class="roi-bar">
+          <div id="roiInfo">提示：直接在画面上<strong>按住鼠标拖拽框选区域</strong>，即可自动取色或截取模板。</div>
+          <div class="row">
+            <button class="btn small" id="btnAddColor" type="button" disabled>+ 用框选区域建颜色规则</button>
+            <button class="btn small" id="btnAddTpl" type="button" disabled>+ 截取此区域建模板规则</button>
+            <button class="btn small" id="btnClearRoi" type="button">清除框选</button>
+          </div>
+        </div>
+        <div class="debug-list" id="debugList"></div>
+      </div>
+
+      <div class="panel">
+        <h2>
+          <span>状态规则（从上到下匹配，命中即停）</span>
+          <span class="row">
+            <button class="btn small" id="btnJsonMode" type="button">JSON 视图</button>
+            <button class="btn primary small" id="btnNewRule" type="button">+ 新建规则</button>
+          </span>
+        </h2>
+
+        <div id="visualRulesBox">
+          <div class="rule-card" style="background:var(--soft)">
+            <div class="row">
+              <strong style="font-size:13px">未命中任何规则时的默认状态：</strong>
+              <input id="defLabel" type="text" placeholder="留空则不显示标签" style="width:130px;height:30px">
+              <select id="defTone" style="height:30px">
+                <option value="good">绿 (good)</option>
+                <option value="info">蓝 (info)</option>
+                <option value="warn">黄 (warn)</option>
+                <option value="bad">红 (bad)</option>
+                <option value="muted">灰 (muted)</option>
+              </select>
+              <button class="btn small primary" id="saveDefBtn" type="button">保存默认</button>
+            </div>
+          </div>
+          <div class="rule-list" id="ruleList"></div>
+        </div>
+
+        <div id="jsonRulesBox" style="display:none;margin-top:10px">
+          <p class="hint" style="margin:0 0 8px">可直接编辑完整 <code>rules.json</code>（支持一条规则里组合多个条件，<code>match: "all" | "any"</code>）。</p>
+          <textarea id="rulesJsonArea"></textarea>
+          <div class="row" style="margin-top:8px">
+            <button class="btn primary small" id="saveJsonBtn" type="button">保存 JSON 并立即生效</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 3: 连接与 YOLO 模型 -->
+  <section class="view" id="view-settings">
+    <div class="studio">
+      <div class="panel">
+        <h2>连接屏幕墙服务</h2>
+        <div class="form-stack">
+          <label class="field">屏幕墙接口地址
+            <input id="cfgServer" type="text" placeholder="例如 http://127.0.0.1:9300 或 https://中心地址/p/screen.wall">
+          </label>
+          <label class="field">状态识别令牌（从屏幕墙控制台「状态识别」页复制）
+            <input id="cfgToken" type="text" placeholder="粘贴识别令牌">
+          </label>
+          <div class="grid2">
+            <label class="field">轮询间隔（秒）<input id="cfgInterval" type="number" min="1" max="60" step="0.5"></label>
+            <label class="field">抓帧最大宽度（px）<input id="cfgWidth" type="number" min="320" max="1920" step="80"></label>
+          </div>
+          <div class="row">
+            <button class="btn primary" id="saveCfgBtn" type="button">保存并测试连接</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>YOLO 模型管理</h2>
+        <p class="hint" id="yoloStatusText">检查中…</p>
+        <div class="row" style="margin:10px 0">
+          <input id="modelFile" type="file" accept=".onnx,.pt,.txt,.json">
+          <button class="btn primary small" id="uploadModelBtn" type="button">上传模型</button>
+        </div>
+        <div class="hint" style="margin-bottom:8px">已上传的模型（可在「规则配置」中新建 YOLO 规则选用；纯 ONNX 可附带同名 <code>.txt</code> 或 <code>.json</code> 类别表）：</div>
+        <div id="modelList" class="row"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 规则编辑弹窗 -->
+<div class="mask" id="ruleMask">
+  <div class="dialog">
+    <h3 id="ruleDlgTitle">编辑规则</h3>
+    <div class="grid2">
+      <label class="field">规则名称<input id="rName" type="text" placeholder="如：弹窗报错"></label>
+      <label class="field">显示状态文字<input id="rLabel" type="text" placeholder="如：异常"></label>
+      <label class="field">标签颜色
+        <select id="rTone">
+          <option value="good">绿（正常/运行中）</option>
+          <option value="info">蓝（进行中/提示）</option>
+          <option value="warn">黄（注意/空闲）</option>
+          <option value="bad">红（异常/黑屏）</option>
+          <option value="muted">灰（锁屏/中性）</option>
+        </select>
+      </label>
+      <label class="field">连续命中几次才切换（防抖）<input id="rConfirm" type="number" min="1" max="20" value="1"></label>
+    </div>
+    <label class="field">适用电脑（留空表示所有电脑，多台用逗号分隔名称或 ID）
+      <input id="rAgents" type="text" placeholder="留空 = 全部电脑">
+    </label>
+    <label class="field">检测类型
+      <select id="rType">
+        <option value="desktop">系统桌面 / 前台窗口标题</option>
+        <option value="black_screen">黑屏 / 暗屏检测</option>
+        <option value="static_screen">画面静止检测（判卡死/挂机停滞）</option>
+        <option value="roi_color">区域颜色匹配（ROI Color）</option>
+        <option value="roi_template">区域模板匹配（ROI Template）</option>
+        <option value="yolo">YOLO 目标检测（.onnx / .pt）</option>
+      </select>
+    </label>
+    <div id="rParams" class="form-stack"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:4px">
+      <button class="btn" id="rCancel" type="button">取消</button>
+      <button class="btn primary" id="rSave" type="button">保存规则</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let overview = null;
+let rulesDoc = { default_state: null, rules: [] };
+let currentAgent = '';
+let currentRoi = null;
+let roiInfoData = null;
+let lastDebug = null;
+let editingIdx = -1;
+let jsonMode = false;
+
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+
+// Tabs
+$('navTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-view]');
+  if (!b) return;
+  for (const x of $('navTabs').children) x.classList.toggle('on', x === b);
+  for (const v of document.querySelectorAll('.view')) v.classList.toggle('on', v.id === 'view-' + b.dataset.view);
+  if (b.dataset.view === 'studio') syncCanvas();
+});
+
+async function refreshAll() {
+  try {
+    overview = await api('/api/overview');
+    renderHeader();
+    renderDash();
+    renderSettings();
+    syncAgentSelect();
+  } catch (e) {
+    $('pollInfo').textContent = '拉取状态失败：' + e.message;
+  }
+}
+async function loadRules() {
+  rulesDoc = await api('/api/rules');
+  renderRules();
+}
+
+function renderHeader() {
+  const cfg = overview.config || {};
+  const dot = $('statusDot');
+  const hasCfg = !!(cfg.server && cfg.token);
+  dot.className = !hasCfg || !cfg.enabled ? 'off' : overview.last_error ? 'err' : '';
+  $('togglePoll').textContent = cfg.enabled ? '暂停轮询' : '恢复轮询';
+  const ts = overview.last_poll_at ? new Date(overview.last_poll_at).toLocaleTimeString('zh-CN') : '未开始';
+  $('pollInfo').textContent = hasCfg ? ('每 ' + cfg.interval_sec + 's 轮询 · 上次 ' + ts) : '未配置屏幕墙连接';
+
+  const b = $('topBanner');
+  if (!hasCfg) {
+    b.className = 'banner show warn';
+    b.innerHTML = '请先切到「连接与模型」填写屏幕墙接口地址和识别令牌（可在 FlyButter 控制台「屏幕墙 → 状态识别」或独立版启动日志里复制）。';
+  } else if (overview.last_error) {
+    b.className = 'banner show bad';
+    b.textContent = '最近轮询提示：' + overview.last_error;
+  } else {
+    b.className = 'banner';
+  }
+}
+
+function pcName(a) { return a.alias || a.name || a.id; }
+function renderDash() {
+  const agents = overview.agents || [];
+  const online = agents.filter((a) => a.online);
+  const counts = new Map();
+  for (const a of online) {
+    const lbl = (a.state && a.state.label) || '未识别';
+    counts.set(lbl, (counts.get(lbl) || 0) + 1);
+  }
+  let shtml = '<div class="stat-card"><b>' + online.length + ' / ' + agents.length + '</b><span>在线电脑</span></div>';
+  for (const [k, v] of [...counts.entries()].sort((a, b) => b[1] - a[1])) {
+    shtml += '<div class="stat-card"><b>' + v + '</b><span>' + esc(k) + '</span></div>';
+  }
+  $('dashStats').innerHTML = shtml;
+
+  if (!online.length) {
+    $('dashCards').innerHTML = '<div class="empty" style="grid-column:1/-1">暂无在线电脑。请先确认连接配置正确且被控端在线。</div>';
+    return;
+  }
+  const evs = overview.evals || {};
+  $('dashCards').innerHTML = online.map((a) => {
+    const ev = evs[a.id] || {};
+    const st = a.state || ev.state;
+    const badge = st && st.label ? '<span class="pill badge ' + esc(st.tone || 'muted') + '">' + esc(st.label) + '</span>' : '';
+    const imgUrl = '/api/snap/' + encodeURIComponent(a.id) + '?t=' + (ev.fetched_at || Math.floor(Date.now() / 3000));
+    const meta = [ev.desktop ? ('桌面: ' + ev.desktop) : '', ev.window ? ('窗口: ' + ev.window) : '', ev.elapsed_ms !== undefined ? (ev.elapsed_ms + 'ms') : ''].filter(Boolean).join(' · ');
+    const detail = st && st.detail ? st.detail : '点击进入规则调试';
+    return '<div class="card" data-open="' + esc(a.id) + '">' +
+      '<div class="card-img"><img src="' + imgUrl + '" loading="lazy" alt="">' + badge + '</div>' +
+      '<div class="card-body"><div class="card-top"><span>' + esc(pcName(a)) + '</span><span class="hint">' + esc(st && st.rule || '') + '</span></div>' +
+      '<div class="card-meta" title="' + esc(detail) + '">' + esc(detail) + '</div>' +
+      (meta ? '<div class="card-meta" title="' + esc(meta) + '">' + esc(meta) + '</div>' : '') +
+      '</div></div>';
+  }).join('');
+}
+$('dashCards').addEventListener('click', (e) => {
+  const c = e.target.closest('[data-open]');
+  if (!c) return;
+  currentAgent = c.dataset.open;
+  $('agentSelect').value = currentAgent;
+  document.querySelector('#navTabs [data-view="studio"]').click();
+  loadPreview(true);
+});
+
+let cfgFilled = false;
+function renderSettings() {
+  const cfg = overview.config || {};
+  if (!cfgFilled) {
+    cfgFilled = true;
+    $('cfgServer').value = cfg.server || '';
+    $('cfgToken').value = cfg.token || '';
+    $('cfgInterval').value = cfg.interval_sec || 3;
+    $('cfgWidth').value = cfg.snap_width || 960;
+  }
+  const y = overview.yolo || {};
+  $('yoloStatusText').innerHTML = 'YOLO 后端状态：<strong>' + esc(y.active || 'none') + '</strong> — ' + esc(y.hint || '');
+  const models = overview.models || [];
+  $('modelList').innerHTML = models.length
+    ? models.map((m) => '<span class="pill info">' + esc(m) + '</span>').join('')
+    : '<span class="hint">暂无模型文件</span>';
+}
+
+$('saveCfgBtn').onclick = async () => {
+  try {
+    const r = await api('/api/config', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        server: $('cfgServer').value.trim(),
+        token: $('cfgToken').value.trim(),
+        interval_sec: Number($('cfgInterval').value) || 3,
+        snap_width: Number($('cfgWidth').value) || 960,
+      }),
+    });
+    toast(r.poll && r.poll.ok ? '已保存，连接正常！' : '已保存（' + (r.poll && r.poll.error || '等待电脑上线') + '）');
+    refreshAll();
+  } catch (e) { toast('保存失败：' + e.message); }
+};
+$('togglePoll').onclick = async () => {
+  const cur = !!(overview && overview.config && overview.config.enabled);
+  await api('/api/config', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ enabled: !cur }) });
+  refreshAll();
+};
+$('pollNow').onclick = async () => {
+  try {
+    const r = await api('/api/poll-now', { method: 'POST' });
+    toast(r.ok ? ('已完成识别（' + (r.online || 0) + ' 台在线）') : ('提示：' + (r.error || '失败')));
+    refreshAll();
+  } catch (e) { toast(e.message); }
+};
+$('uploadModelBtn').onclick = async () => {
+  const f = $('modelFile').files[0];
+  if (!f) { toast('请先选择模型文件'); return; }
+  const fd = new FormData();
+  fd.append('file', f);
+  try {
+    const r = await api('/api/models/upload', { method: 'POST', body: fd });
+    toast('已上传：' + r.filename);
+    $('modelFile').value = '';
+    refreshAll();
+  } catch (e) { toast('上传失败：' + e.message); }
+};
+
+// Studio preview & ROI drawing
+function syncAgentSelect() {
+  const online = (overview.agents || []).filter((a) => a.online);
+  const sel = $('agentSelect');
+  const prev = currentAgent || sel.value;
+  sel.innerHTML = online.length
+    ? online.map((a) => '<option value="' + esc(a.id) + '">' + esc(pcName(a)) + '</option>').join('')
+    : '<option value="">（无在线电脑）</option>';
+  if (prev && online.some((a) => a.id === prev)) sel.value = prev;
+  else if (online.length) sel.value = online[0].id;
+  currentAgent = sel.value;
+}
+$('agentSelect').onchange = () => { currentAgent = $('agentSelect').value; loadPreview(true); };
+$('grabFresh').onclick = () => loadPreview(true);
+
+function loadPreview(fresh) {
+  if (!currentAgent) { toast('当前没有在线电脑'); return; }
+  lastDebug = null;
+  $('debugList').innerHTML = '';
+  const img = $('previewImg');
+  img.onload = () => { syncCanvas(); $('frameMeta').textContent = img.naturalWidth + '×' + img.naturalHeight; };
+  img.src = '/api/snap/' + encodeURIComponent(currentAgent) + '?fresh=' + (fresh ? '1' : '0') + '&_=' + Date.now();
+}
+
+const canvas = $('overlay');
+const ctx = canvas.getContext('2d');
+let dragging = false, dragStart = null;
+
+function syncCanvas() {
+  const img = $('previewImg');
+  const w = img.clientWidth, h = img.clientHeight;
+  if (!w || !h) return;
+  canvas.width = w;
+  canvas.height = h;
+  drawOverlay();
+}
+window.addEventListener('resize', syncCanvas);
+
+function drawOverlay() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const W = canvas.width, H = canvas.height;
+  // Draw debug ROIs & YOLO boxes
+  if (lastDebug) {
+    for (const r of lastDebug.rules || []) {
+      for (const c of r.conditions || []) {
+        if (c.roi && c.roi.length === 4) {
+          const [x1, y1, x2, y2] = c.roi;
+          ctx.strokeStyle = r.matched ? '#10b981' : 'rgba(148,163,184,.85)';
+          ctx.lineWidth = r.matched ? 2.5 : 1.5;
+          ctx.setLineDash(r.matched ? [] : [5, 4]);
+          ctx.strokeRect(x1 * W, y1 * H, (x2 - x1) * W, (y2 - y1) * H);
+          ctx.setLineDash([]);
+        }
+      }
+    }
+    for (const d of lastDebug.detections || []) {
+      const [x1, y1, x2, y2] = d.box;
+      ctx.strokeStyle = '#3b82f6';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x1 * W, y1 * H, (x2 - x1) * W, (y2 - y1) * H);
+      const tag = d.class_name + ' ' + Math.round(d.conf * 100) + '%';
+      ctx.font = '12px sans-serif';
+      const tw = ctx.measureText(tag).width + 10;
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(x1 * W, Math.max(0, y1 * H - 20), tw, 20);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(tag, x1 * W + 5, Math.max(14, y1 * H - 6));
+    }
+  }
+  // Draw active drag ROI
+  if (currentRoi) {
+    const [x1, y1, x2, y2] = currentRoi;
+    ctx.fillStyle = 'rgba(16, 185, 129, .18)';
+    ctx.fillRect(x1 * W, y1 * H, (x2 - x1) * W, (y2 - y1) * H);
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x1 * W, y1 * H, (x2 - x1) * W, (y2 - y1) * H);
+  }
+}
+
+function normPos(e) {
+  const r = canvas.getBoundingClientRect();
+  return [
+    Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))),
+    Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height))),
+  ];
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (!$('previewImg').naturalWidth) return;
+  dragging = true;
+  dragStart = normPos(e);
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const p = normPos(e);
+  currentRoi = [
+    +Math.min(dragStart[0], p[0]).toFixed(4),
+    +Math.min(dragStart[1], p[1]).toFixed(4),
+    +Math.max(dragStart[0], p[0]).toFixed(4),
+    +Math.max(dragStart[1], p[1]).toFixed(4),
+  ];
+  drawOverlay();
+});
+canvas.addEventListener('pointerup', async () => {
+  if (!dragging) return;
+  dragging = false;
+  if (!currentRoi || (currentRoi[2] - currentRoi[0] < 0.005 && currentRoi[3] - currentRoi[1] < 0.005)) {
+    currentRoi = null; roiInfoData = null; updateRoiBar(); drawOverlay(); return;
+  }
+  try {
+    const r = await api('/api/roi/inspect', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ agent_id: currentAgent, roi: currentRoi }),
+    });
+    roiInfoData = r.info;
+  } catch (e) { roiInfoData = null; toast('读取区域颜色失败：' + e.message); }
+  updateRoiBar();
+});
+
+function updateRoiBar() {
+  const has = !!currentRoi;
+  $('btnAddColor').disabled = !has;
+  $('btnAddTpl').disabled = !has;
+  if (!has) {
+    $('roiInfo').innerHTML = '提示：直接在画面上<strong>按住鼠标拖拽框选区域</strong>，即可自动取色或截取模板。';
+    return;
+  }
+  const c = roiInfoData ? ('平均色 <i class="swatch" style="background:' + esc(roiInfoData.hex) + '"></i><code>' + esc(roiInfoData.hex) + '</code>（亮度 ' + roiInfoData.brightness + '）') : '';
+  $('roiInfo').innerHTML = '已选区域：<code>[' + currentRoi.join(', ') + ']</code> ' + c;
+}
+$('btnClearRoi').onclick = () => { currentRoi = null; roiInfoData = null; updateRoiBar(); drawOverlay(); };
+
+$('runDebug').onclick = async () => {
+  if (!currentAgent) { toast('请先选择在线电脑'); return; }
+  try {
+    const r = await api('/api/test-frame', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ agent_id: currentAgent, fresh: false }),
+    });
+    lastDebug = r;
+    const f = r.frame || {};
+    $('frameMeta').textContent = (f.width || '') + '×' + (f.height || '') + (f.desktop ? ' · ' + f.desktop : '') + (f.window ? ' · ' + f.window : '') + ' · 耗时 ' + r.elapsed_ms + 'ms';
+    drawOverlay();
+    const head = '<div class="debug-item hit"><strong>最终判定：</strong>' +
+      (r.state && r.state.label ? '<span class="pill ' + esc(r.state.tone) + '">' + esc(r.state.label) + '</span> （' + esc(r.matched_rule) + '）' : '无状态标签') + '</div>';
+    const items = (r.rules || []).map((x) =>
+      '<div class="debug-item' + (x.matched ? ' hit' : '') + '"><div><strong>' + esc(x.name) + '</strong> → ' +
+      '<span class="pill ' + esc(x.tone || 'muted') + '">' + esc(x.label || '无') + '</span> ' +
+      (x.matched ? '<b>✓ 命中</b>' : '未命中') + '</div><div class="hint">' + esc(x.summary || '') + '</div></div>'
+    ).join('');
+    $('debugList').innerHTML = head + items;
+  } catch (e) { toast('试跑失败：' + e.message); }
+};
+
+// Rules rendering & editing
+function condText(c) {
+  if (!c) return '';
+  switch (c.type) {
+    case 'desktop': return '桌面=' + (c.desktop || '*') + (c.window_contains ? (' 窗口含「' + c.window_contains + '」') : '');
+    case 'black_screen': return '黑屏（亮度≤' + (c.max_brightness ?? 16) + '，暗像素≥' + Math.round((c.dark_ratio ?? 0.96) * 100) + '%）';
+    case 'static_screen': return '画面静止 ≥ ' + (c.min_seconds ?? 60) + 's（帧差≤' + (c.diff_threshold ?? 2) + '）';
+    case 'roi_color': return '区域色 ' + (c.color || '') + ' ±' + (c.tolerance ?? 35) + ' 占比≥' + Math.round((c.min_ratio ?? 0.4) * 100) + '% ROI=' + JSON.stringify(c.roi || []);
+    case 'roi_template': return '模板「' + (c.template || '') + '」相似度≥' + Math.round((c.min_similarity ?? 0.85) * 100) + '% ROI=' + JSON.stringify(c.roi || []);
+    case 'yolo': return 'YOLO(' + (c.model || '') + ') 类别=' + ((c.classes || []).join(',') || '任意') + ' 置信度≥' + (c.min_conf ?? 0.5) + ' 数量≥' + (c.min_count ?? 1);
+    default: return JSON.stringify(c);
+  }
+}
+
+function renderRules() {
+  const ds = rulesDoc.default_state || {};
+  $('defLabel').value = ds.label || '';
+  $('defTone').value = ds.tone || 'good';
+  $('rulesJsonArea').value = JSON.stringify(rulesDoc, null, 2);
+
+  const list = rulesDoc.rules || [];
+  if (!list.length) {
+    $('ruleList').innerHTML = '<div class="empty">还没有规则。点击右上角「+ 新建规则」或在左侧框选画面创建。</div>';
+    return;
+  }
+  $('ruleList').innerHTML = list.map((r, i) => {
+    const conds = (r.conditions || []).map(condText).join(r.match === 'any' ? ' OR ' : ' AND ');
+    const tplCond = (r.conditions || []).find((c) => c.type === 'roi_template' && c.template);
+    const tplImg = tplCond ? '<div class="rule-tpl"><img src="/templates/' + encodeURIComponent(tplCond.template) + '" alt=""><span class="hint">' + esc(tplCond.template) + '</span></div>' : '';
+    const extra = [r.confirm > 1 ? ('防抖 ' + r.confirm + ' 次') : '', (r.agents || []).length ? ('仅限 ' + r.agents.join(',')) : ''].filter(Boolean).join(' · ');
+    return '<div class="rule-card' + (r.enabled ? '' : ' off') + '">' +
+      '<div class="rule-head">' +
+        '<b>' + (i + 1) + '. ' + esc(r.name) + '</b>' +
+        '<span class="pill ' + esc(r.tone || 'muted') + '">' + esc(r.label || '无') + '</span>' +
+        (extra ? '<span class="hint">' + esc(extra) + '</span>' : '') +
+        '<span class="grow"></span>' +
+        '<button class="btn small" data-act="toggle" data-i="' + i + '">' + (r.enabled ? '停用' : '启用') + '</button>' +
+        '<button class="btn small" data-act="up" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+        '<button class="btn small" data-act="down" data-i="' + i + '"' + (i === list.length - 1 ? ' disabled' : '') + '>↓</button>' +
+        '<button class="btn small" data-act="edit" data-i="' + i + '">编辑</button>' +
+        '<button class="btn small danger" data-act="del" data-i="' + i + '">删</button>' +
+      '</div>' +
+      '<div class="rule-cond">' + esc(conds) + '</div>' + tplImg +
+    '</div>';
+  }).join('');
+}
+
+async function persistRules() {
+  const r = await api('/api/rules', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(rulesDoc),
+  });
+  rulesDoc = r.rules;
+  renderRules();
+  toast('规则已保存并热生效');
+}
+
+$('saveDefBtn').onclick = async () => {
+  const lbl = $('defLabel').value.trim();
+  rulesDoc.default_state = lbl ? { label: lbl, tone: $('defTone').value, detail: '未命中其他规则' } : null;
+  try { await persistRules(); } catch (e) { toast(e.message); }
+};
+$('btnJsonMode').onclick = () => {
+  jsonMode = !jsonMode;
+  $('visualRulesBox').style.display = jsonMode ? 'none' : '';
+  $('jsonRulesBox').style.display = jsonMode ? '' : 'none';
+  $('btnJsonMode').textContent = jsonMode ? '可视化视图' : 'JSON 视图';
+  if (jsonMode) $('rulesJsonArea').value = JSON.stringify(rulesDoc, null, 2);
+};
+$('saveJsonBtn').onclick = async () => {
+  try {
+    rulesDoc = JSON.parse($('rulesJsonArea').value);
+    await persistRules();
+  } catch (e) { toast('JSON 保存失败：' + e.message); }
+};
+
+$('ruleList').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const i = Number(b.dataset.i);
+  const act = b.dataset.act;
+  if (act === 'toggle') { rulesDoc.rules[i].enabled = !rulesDoc.rules[i].enabled; await persistRules(); }
+  else if (act === 'up' && i > 0) { [rulesDoc.rules[i - 1], rulesDoc.rules[i]] = [rulesDoc.rules[i], rulesDoc.rules[i - 1]]; await persistRules(); }
+  else if (act === 'down' && i < rulesDoc.rules.length - 1) { [rulesDoc.rules[i + 1], rulesDoc.rules[i]] = [rulesDoc.rules[i], rulesDoc.rules[i + 1]]; await persistRules(); }
+  else if (act === 'del') { if (confirm('删除规则「' + rulesDoc.rules[i].name + '」？')) { rulesDoc.rules.splice(i, 1); await persistRules(); } }
+  else if (act === 'edit') { openRuleDlg(i, rulesDoc.rules[i]); }
+});
+
+// Rule editor dialog
+function renderParamFields(type, cond) {
+  cond = cond || {};
+  const box = $('rParams');
+  const roiVal = JSON.stringify(cond.roi || currentRoi || [0.1, 0.1, 0.3, 0.3]);
+  if (type === 'desktop') {
+    box.innerHTML =
+      '<div class="grid2">' +
+        '<label class="field">系统桌面名（留空不限，如 Winlogon）<input id="pDesktop" type="text" value="' + esc(cond.desktop || '') + '"></label>' +
+        '<label class="field">前台窗口标题包含关键词<input id="pWin" type="text" value="' + esc(cond.window_contains || '') + '"></label>' +
+      '</div>';
+  } else if (type === 'black_screen') {
+    box.innerHTML =
+      '<div class="grid2">' +
+        '<label class="field">暗像素亮度上限（0~255）<input id="pMaxB" type="number" min="0" max="255" value="' + esc(cond.max_brightness ?? 16) + '"></label>' +
+        '<label class="field">暗像素最小占比（0~1）<input id="pDarkR" type="number" min="0.1" max="1" step="0.01" value="' + esc(cond.dark_ratio ?? 0.96) + '"></label>' +
+      '</div>';
+  } else if (type === 'static_screen') {
+    box.innerHTML =
+      '<div class="grid2">' +
+        '<label class="field">帧差异阈值（越小越严格）<input id="pDiff" type="number" min="0.1" max="50" step="0.5" value="' + esc(cond.diff_threshold ?? 2.0) + '"></label>' +
+        '<label class="field">持续静止秒数<input id="pSec" type="number" min="5" max="3600" value="' + esc(cond.min_seconds ?? 60) + '"></label>' +
+      '</div>';
+  } else if (type === 'roi_color') {
+    const col = cond.color || (roiInfoData && roiInfoData.hex) || '#059669';
+    box.innerHTML =
+      '<label class="field">ROI 归一化坐标 [x1, y1, x2, y2]<input id="pRoi" type="text" value="' + esc(roiVal) + '"></label>' +
+      '<div class="grid2">' +
+        '<label class="field">目标颜色 HEX<input id="pColor" type="text" value="' + esc(col) + '"></label>' +
+        '<label class="field">单通道容差（0~255）<input id="pTol" type="number" min="0" max="255" value="' + esc(cond.tolerance ?? 35) + '"></label>' +
+        '<label class="field">最小匹配占比（0~1）<input id="pRatio" type="number" min="0.05" max="1" step="0.05" value="' + esc(cond.min_ratio ?? 0.45) + '"></label>' +
+      '</div>';
+  } else if (type === 'roi_template') {
+    const tpls = (overview && overview.templates) || [];
+    const cur = cond.template || tpls[0] || '';
+    const opts = tpls.map((t) => '<option value="' + esc(t) + '"' + (t === cur ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
+    box.innerHTML =
+      '<label class="field">ROI 归一化坐标 [x1, y1, x2, y2]<input id="pRoi" type="text" value="' + esc(roiVal) + '"></label>' +
+      '<div class="grid2">' +
+        '<label class="field">模板图片<select id="pTpl">' + (opts || '<option value="">（先在左侧框选截取模板）</option>') + '</select></label>' +
+        '<label class="field">最低相似度（0~1）<input id="pSim" type="number" min="0.5" max="0.99" step="0.01" value="' + esc(cond.min_similarity ?? 0.85) + '"></label>' +
+      '</div>';
+  } else if (type === 'yolo') {
+    const models = (overview && overview.models) || [];
+    const curM = cond.model || models[0] || '';
+    const mOpts = models.map((m) => '<option value="' + esc(m) + '"' + (m === curM ? ' selected' : '') + '>' + esc(m) + '</option>').join('');
+    box.innerHTML =
+      '<div class="grid2">' +
+        '<label class="field">YOLO 模型（先在「连接与模型」上传）<select id="pModel">' + (mOpts || '<option value="">（未上传模型）</option>') + '</select></label>' +
+        '<label class="field">目标类别（逗号分隔名或 ID，留空=任意）<input id="pClasses" type="text" value="' + esc((cond.classes || []).join(', ')) + '"></label>' +
+        '<label class="field">最低置信度（0~1）<input id="pConf" type="number" min="0.05" max="0.99" step="0.05" value="' + esc(cond.min_conf ?? 0.5) + '"></label>' +
+        '<label class="field">最少数量<input id="pCount" type="number" min="1" max="100" value="' + esc(cond.min_count ?? 1) + '"></label>' +
+      '</div>' +
+      '<label class="field">限定 ROI 区域（留空表示全屏，格式 [x1,y1,x2,y2]）<input id="pYoloRoi" type="text" value="' + esc(cond.roi ? JSON.stringify(cond.roi) : '') + '"></label>';
+  }
+}
+
+function openRuleDlg(idx, rule) {
+  editingIdx = idx;
+  const r = rule || { name: '', label: '', tone: 'info', confirm: 1, agents: [], conditions: [{ type: 'desktop' }] };
+  const c0 = (r.conditions && r.conditions[0]) || { type: 'desktop' };
+  $('ruleDlgTitle').textContent = idx < 0 ? '新建规则' : '编辑规则';
+  $('rName').value = r.name || '';
+  $('rLabel').value = r.label || '';
+  $('rTone').value = r.tone || 'info';
+  $('rConfirm').value = r.confirm || 1;
+  $('rAgents').value = (r.agents || []).join(', ');
+  $('rType').value = c0.type || 'desktop';
+  renderParamFields($('rType').value, c0);
+  $('ruleMask').classList.add('show');
+}
+$('rType').onchange = () => renderParamFields($('rType').value, {});
+$('rCancel').onclick = () => $('ruleMask').classList.remove('show');
+$('btnNewRule').onclick = () => openRuleDlg(-1, null);
+
+$('btnAddColor').onclick = () => {
+  if (!currentRoi) return;
+  openRuleDlg(-1, {
+    name: '区域颜色规则',
+    label: '状态名',
+    tone: 'info',
+    confirm: 1,
+    conditions: [{ type: 'roi_color', roi: currentRoi, color: (roiInfoData && roiInfoData.hex) || '#059669', tolerance: 35, min_ratio: 0.45 }],
+  });
+};
+$('btnAddTpl').onclick = async () => {
+  if (!currentRoi || !currentAgent) return;
+  const name = prompt('给截取的模板起个名字（如 start_btn）：', 'tpl_' + Math.floor(Date.now() / 1000));
+  if (!name) return;
+  try {
+    const r = await api('/api/roi/inspect', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ agent_id: currentAgent, roi: currentRoi, save_template: true, template_name: name }),
+    });
+    if (overview) overview.templates = r.templates || overview.templates;
+    openRuleDlg(-1, {
+      name: '模板匹配：' + name,
+      label: name,
+      tone: 'good',
+      confirm: 1,
+      conditions: [{ type: 'roi_template', roi: currentRoi, template: r.info.template, min_similarity: 0.85 }],
+    });
+  } catch (e) { toast('截取模板失败：' + e.message); }
+};
+
+$('rSave').onclick = async () => {
+  const type = $('rType').value;
+  let cond = { type };
+  try {
+    if (type === 'desktop') {
+      cond.desktop = $('pDesktop').value.trim();
+      cond.window_contains = $('pWin').value.trim();
+    } else if (type === 'black_screen') {
+      cond.max_brightness = Number($('pMaxB').value);
+      cond.dark_ratio = Number($('pDarkR').value);
+    } else if (type === 'static_screen') {
+      cond.diff_threshold = Number($('pDiff').value);
+      cond.min_seconds = Number($('pSec').value);
+    } else if (type === 'roi_color') {
+      cond.roi = JSON.parse($('pRoi').value);
+      cond.color = $('pColor').value.trim();
+      cond.tolerance = Number($('pTol').value);
+      cond.min_ratio = Number($('pRatio').value);
+    } else if (type === 'roi_template') {
+      cond.roi = JSON.parse($('pRoi').value);
+      cond.template = $('pTpl').value;
+      cond.min_similarity = Number($('pSim').value);
+    } else if (type === 'yolo') {
+      cond.model = $('pModel').value;
+      cond.classes = $('pClasses').value.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
+      cond.min_conf = Number($('pConf').value);
+      cond.min_count = Number($('pCount').value);
+      const yr = $('pYoloRoi').value.trim();
+      if (yr) cond.roi = JSON.parse(yr);
+    }
+  } catch (e) { toast('参数格式有误：' + e.message); return; }
+
+  const name = $('rName').value.trim() || $('rLabel').value.trim() || '未命名规则';
+  const label = $('rLabel').value.trim();
+  if (!label) { toast('请填写显示状态文字'); return; }
+  const agents = $('rAgents').value.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
+  const prev = editingIdx >= 0 ? rulesDoc.rules[editingIdx] : null;
+  const item = {
+    id: (prev && prev.id) || ('r_' + Date.now().toString(36)),
+    name, label,
+    enabled: prev ? prev.enabled : true,
+    tone: $('rTone').value,
+    confirm: Math.max(1, Number($('rConfirm').value) || 1),
+    match: (prev && prev.match) || 'all',
+    agents,
+    conditions: prev && prev.conditions && prev.conditions.length > 1 ? [cond, ...prev.conditions.slice(1)] : [cond],
+  };
+  if (editingIdx < 0) rulesDoc.rules.push(item);
+  else rulesDoc.rules[editingIdx] = item;
+  try {
+    await persistRules();
+    $('ruleMask').classList.remove('show');
+  } catch (e) { toast(e.message); }
+};
+
+loadRules();
+refreshAll();
+setInterval(refreshAll, 4000);
+</script>
+</body>
+</html>

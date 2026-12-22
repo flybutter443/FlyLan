@@ -197,11 +197,12 @@ func (w *worker) downloadPage(rw http.ResponseWriter, r *http.Request) {
 func downloadHTML(title, body string) string {
 	return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>` + title + `</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2332d583'/%3E%3Cstop offset='1' stop-color='%23039855'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url%28%23g%29'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6.5' y='8' width='19' height='12.5' rx='2'/%3E%3Cpath d='M12 25h8M16 20.5V25'/%3E%3C/g%3E%3C/svg%3E"><style>
-body{margin:0;background:#f8fafc;color:#0f172a;font:15px/1.65 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+body{margin:0;background:#f8fafc;color:#0f172a;font:15px/1.65 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color-scheme:light dark}
 .card{max-width:620px;margin:48px auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px 32px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
 h1{font-size:21px;margin:0 0 6px}.muted{color:#64748b;font-size:13.5px}
 .btn{display:inline-block;background:#059669;color:#fff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:10px;margin:6px 0 10px}
 .btn:hover{background:#047857}ol{padding-left:20px}li{margin:6px 0}code{background:#f1f5f9;padding:1px 6px;border-radius:6px;font-size:12.5px;word-break:break-all}
+@media(prefers-color-scheme:dark){body{background:#0b111b;color:#f1f5f9}.card{background:#121a28;border-color:#233044;box-shadow:0 1px 2px rgba(2,6,23,.38)}.muted{color:#94a3b8}.btn{background:#10b981}.btn:hover{background:#34d399}code{background:#172132;color:#cbd5e1}}
 @media(max-width:640px){.card{margin:16px;padding:20px}}
 </style></head><body><div class="card"><h1>` + title + `</h1>` + body + `</div></body></html>`
 }

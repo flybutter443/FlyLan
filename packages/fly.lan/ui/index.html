@@ -14,11 +14,12 @@ body { margin: 0; padding: 24px; background: var(--fb-bg); color: var(--fb-text)
 .top .grow { flex: 1; }
 .btn { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 14px; border: 1px solid var(--fb-line);
   background: var(--fb-card); color: var(--fb-text-2); font: inherit; font-size: 13.5px; cursor: pointer; text-decoration: none; white-space: nowrap; }
-.btn:hover:not(:disabled) { border-color: #cbd5e1; }
-.btn.primary { background: var(--fb-green); border-color: var(--fb-green); color: #fff; }
-.btn.primary:hover:not(:disabled) { background: var(--fb-green-hover); }
+.btn:hover:not(:disabled) { border-color: var(--fb-line-strong, #cbd5e1); background: var(--fb-soft); color: var(--fb-text); }
+.btn.primary { background: var(--fb-accent, var(--fb-green)); border-color: var(--fb-accent, var(--fb-green)); color: var(--fb-accent-contrast, #fff); font-weight: 600; }
+.btn.primary:hover:not(:disabled) { background: var(--fb-accent-hover, var(--fb-green-hover)); border-color: var(--fb-accent-hover, var(--fb-green-hover)); color: var(--fb-accent-contrast, #fff); }
 .btn.small { height: 28px; padding: 0 10px; font-size: 12.5px; }
 .btn.ghost-danger { color: var(--fb-red-text); }
+.btn.ghost-danger:hover:not(:disabled) { border-color: var(--fb-red-border); background: var(--fb-red-soft); color: var(--fb-red-text); }
 .btn:disabled { opacity: .55; cursor: default; }
 .panel { background: var(--fb-card); border: 1px solid var(--fb-line); padding: 18px; }
 .panel h2 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
@@ -35,20 +36,23 @@ body { margin: 0; padding: 24px; background: var(--fb-bg); color: var(--fb-text)
 .step { border: 1px solid var(--fb-line-soft); background: var(--fb-soft); border-radius: var(--fb-radius-inner, 12px); padding: 12px 14px; }
 .step b { display: block; font-size: 13px; margin-bottom: 3px; }
 .step span { color: var(--fb-muted); font-size: 12.5px; }
-.step .num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--fb-green-soft); color: var(--fb-green-text); font-size: 12px; font-weight: 700; margin-right: 6px; }
+.step .num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--fb-accent-soft, var(--fb-green-soft)); color: var(--fb-accent-text, var(--fb-green-text)); font-size: 12px; font-weight: 700; margin-right: 6px; }
 .kv { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px 10px; align-items: center; font-size: 13px; }
 .kv .k { color: var(--fb-muted); }
 .kv input { width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; border: 1px solid var(--fb-line); border-radius: var(--fb-radius-sm, 8px); font: 12.5px var(--fb-mono); color: var(--fb-text-2); background: var(--fb-soft); }
+.kv input:focus { outline: none; border-color: var(--fb-accent, var(--fb-green)); box-shadow: var(--fb-focus-ring, 0 0 0 3px var(--fb-green-soft)); }
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .note { font-size: 12.5px; color: var(--fb-muted); }
+.note a { color: var(--fb-accent-text, var(--fb-green-text)); }
 .linkbox { display: none; margin-top: 10px; }
 .linkbox.show { display: block; }
 .mask { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
 .mask.show { display: flex; }
-.dialog { background: var(--fb-card); width: min(420px, 100%); box-sizing: border-box; }
+.dialog { background: var(--fb-card); color: var(--fb-text); border: 1px solid var(--fb-line); width: min(420px, 100%); box-sizing: border-box; }
 .dialog h2 { margin: 0 0 6px; }
 .dialog p { margin: 0 0 14px; color: var(--fb-muted); font-size: 13px; }
-.dialog input { width: 100%; box-sizing: border-box; height: 36px; padding: 0 10px; border: 1px solid var(--fb-line); border-radius: var(--fb-radius-md, 10px); font: inherit; }
+.dialog input { width: 100%; box-sizing: border-box; height: 36px; padding: 0 10px; border: 1px solid var(--fb-line); border-radius: var(--fb-radius-md, 10px); font: inherit; background: var(--fb-card); color: var(--fb-text); }
+.dialog input:focus { outline: none; border-color: var(--fb-accent, var(--fb-green)); box-shadow: var(--fb-focus-ring, 0 0 0 3px var(--fb-green-soft)); }
 .dialog .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .toast { position: fixed; z-index: 30; display: none; }
 .ver { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -61,7 +65,7 @@ body { margin: 0; padding: 24px; background: var(--fb-bg); color: var(--fb-text)
 .relay-state b { color: var(--fb-text); }
 .relay-ports { margin-top: 10px; border: 1px solid var(--fb-line); background: var(--fb-soft); padding: 10px 14px; font-size: 13px; color: var(--fb-text-2); display: none; }
 .relay-ports.show { display: block; }
-.relay-ports code { font-family: var(--fb-mono); font-size: 12.5px; background: var(--fb-card); border: 1px solid var(--fb-line); padding: 1px 6px; }
+.relay-ports code { font-family: var(--fb-mono); font-size: 12.5px; background: var(--fb-card); color: var(--fb-text); border: 1px solid var(--fb-line); border-radius: var(--fb-radius-xs, 6px); padding: 1px 6px; }
 .relay-form { margin-top: 14px; display: flex; gap: 10px 14px; align-items: flex-end; flex-wrap: wrap; }
 .relay-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--fb-muted); }
 .relay-form input { height: 34px; padding: 0 10px; border: 1px solid var(--fb-line); border-radius: var(--fb-radius-sm, 8px); font: 13px var(--fb-font); color: var(--fb-text); background: var(--fb-card); box-sizing: border-box; }
@@ -70,28 +74,29 @@ body { margin: 0; padding: 24px; background: var(--fb-bg); color: var(--fb-text)
 .relay-form .unit { display: inline-flex; align-items: center; gap: 6px; color: var(--fb-text-2); }
 .relay-form .note { flex-basis: 100%; }
 .relay-form .chk { flex-direction: row; align-items: center; gap: 8px; height: 34px; font-size: 13.5px; color: var(--fb-text); font-weight: 600; cursor: pointer; }
-.relay-form .chk input { width: 16px; height: 16px; margin: 0; }
+.relay-form .chk input { width: 16px; height: 16px; margin: 0; accent-color: var(--fb-accent, var(--fb-green)); }
 .relay-form input[type="time"] { width: 110px; }
 .relay-form #alertGrace { width: 70px; }
 .alert-pcs { margin-top: 14px; }
 .alert-pcs-title { font-size: 12.5px; color: var(--fb-muted); margin-bottom: 6px; }
 .alert-pcs-list { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .alert-pcs-list label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--fb-text-2); cursor: pointer; }
+.alert-pcs-list input { accent-color: var(--fb-accent, var(--fb-green)); }
 .alert-pcs-list .none { font-size: 13px; color: var(--fb-muted); }
 .sw-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .sw-stat { font: inherit; text-align: left; width: 100%; box-sizing: border-box; color: inherit; min-width: 0; }
 button.sw-stat { cursor: pointer; transition: box-shadow .15s, border-color .15s; }
 button.sw-stat:hover { box-shadow: var(--fb-shadow-hover); }
 .sw-stat .fb-tile svg { display: block; }
-.fb-tile.muted { background: var(--fb-soft); color: var(--fb-faint); }
+.fb-tile.muted { background: var(--fb-surface, var(--fb-soft)); color: var(--fb-faint); }
 .pc-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .pc-head .hint { margin: 0; }
 .pc-head .grow { flex: 1; }
 .pc-count { font-weight: 500; color: var(--fb-muted); font-size: 13px; margin-left: 4px; }
 .pc-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .pc-tools input { height: 32px; width: 200px; padding: 0 10px; border: 1px solid var(--fb-line); border-radius: var(--fb-radius-sm, 8px); font: 13px var(--fb-font); color: var(--fb-text); background: var(--fb-card); box-sizing: border-box; }
-.pc-tools input:focus, .relay-form input:focus { outline: none; border-color: var(--fb-green); box-shadow: 0 0 0 3px var(--fb-green-soft); }
-.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--fb-radius-md, 10px); background: var(--fb-soft); border: 1px solid var(--fb-line-soft); }
+.pc-tools input:focus, .relay-form input:focus { outline: none; border-color: var(--fb-accent, var(--fb-green)); box-shadow: var(--fb-focus-ring, 0 0 0 3px var(--fb-green-soft)); }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--fb-radius-md, 10px); background: var(--fb-surface, var(--fb-soft)); border: 1px solid var(--fb-line-soft); }
 .seg button { border: 0; background: transparent; padding: 3px 10px; border-radius: var(--fb-radius-sm, 8px); font: 12.5px var(--fb-font); color: var(--fb-muted); cursor: pointer; }
 .seg button.on { background: var(--fb-card); color: var(--fb-text); font-weight: 600; box-shadow: var(--fb-shadow-xs); }
 .pc-table td { vertical-align: middle; }
@@ -108,11 +113,15 @@ button.sw-stat:hover { box-shadow: var(--fb-shadow-hover); }
 .pc-table td.ops { text-align: right; white-space: nowrap; }
 .pc-table td.ops .btn + .btn { margin-left: 6px; }
 .pc-table tr.pc-row { cursor: default; }
+.st-wrap { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fb-pill.info { background: var(--fb-blue-soft, #eff6ff); color: var(--fb-blue-text, #1d4ed8); border-color: var(--fb-blue-border, #bfdbfe); }
+.fb-pill.bad { background: var(--fb-red-soft, #fef2f2); color: var(--fb-red-text, #b91c1c); border-color: var(--fb-red-border, #fecaca); }
+.state-cmd { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--fb-line); border-radius: var(--fb-radius-sm, 8px); background: var(--fb-soft); font: 12px/1.6 var(--fb-mono); color: var(--fb-text-2); overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--fb-line); margin: -4px 0 16px; overflow-x: auto; }
 .tabs button { border: 0; background: none; padding: 8px 14px 10px; font: 600 13.5px var(--fb-font); color: var(--fb-muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .tabs button:hover { color: var(--fb-text); }
-.tabs button.on { color: var(--fb-green-text); border-bottom-color: var(--fb-green); }
-.tabs button .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--fb-green); margin-left: 6px; vertical-align: 2px; }
+.tabs button.on { color: var(--fb-accent-text, var(--fb-green-text)); border-bottom-color: var(--fb-accent, var(--fb-green)); }
+.tabs button .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--fb-accent, var(--fb-green)); margin-left: 6px; vertical-align: 2px; }
 .tab { display: none; }
 .tab.on { display: block; }
 .tab > .hint { margin-top: 0; }
@@ -175,6 +184,7 @@ button.sw-stat:hover { box-shadow: var(--fb-shadow-hover); }
     <div class="tabs" role="tablist" id="tabs">
       <button type="button" role="tab" data-tab="alerts">掉线提醒</button>
       <button type="button" role="tab" data-tab="relay">外网观看</button>
+      <button type="button" role="tab" data-tab="state">状态识别</button>
       <button type="button" role="tab" data-tab="add">添加电脑</button>
       <button type="button" role="tab" data-tab="links">链接管理</button>
     </div>
@@ -204,6 +214,22 @@ button.sw-stat:hover { box-shadow: var(--fb-shadow-hover); }
         <label><span>中转限速</span><span class="unit"><input id="relayCap" type="number" min="0" max="1000" step="1"> Mbps</span></label>
         <button class="btn primary" id="relaySave" type="button">保存</button>
         <span class="note">限速是所有中转画面加起来的上限，0 为不限。超过时画面自动降清晰度，不影响中心的其他业务。中心的域名走了 CDN 或代理时，中转地址填服务器的公网 IP。</span>
+      </div>
+    </section>
+
+    <section class="tab" data-tab="state" id="statePanel">
+      <p class="hint">接入独立推理服务（纯规则或 YOLO），由推理服务按需抓帧并在多屏监看卡片与上方电脑列表中实时显示自定义状态标签。</p>
+      <div class="row-actions">
+        <button class="btn primary" id="showStateApi" type="button">查看接口地址与令牌</button>
+        <button class="btn ghost-danger" id="resetStateTok" type="button">重置识别令牌</button>
+      </div>
+      <div class="linkbox" id="stateApiBox">
+        <div class="kv">
+          <span class="k">接口地址</span><input id="sServer" readonly><button class="btn small" data-copy="sServer" type="button">复制</button>
+          <span class="k">识别令牌</span><input id="sToken" readonly><button class="btn small" data-copy="sToken" type="button">复制</button>
+        </div>
+        <div class="state-cmd" id="sCmd"></div>
+        <div class="note" style="margin-top:8px">支持接口：<code>GET /api/state/agents</code>、<code>GET /api/state/snap?agent=&lt;id&gt;</code>、<code>POST /api/state/report</code>（通过 <code>Authorization: Bearer &lt;令牌&gt;</code> 或 <code>?token=</code> 鉴权）。</div>
       </div>
     </section>
 
@@ -438,7 +464,7 @@ function render() {
     const name = '<span class="pc-name">' + esc(pcName(a)) + "</span>" + (chips.length ? '<span class="pc-chips">' + chips.join("") + "</span>" : "") +
       (a.alias && a.name ? '<span class="pc-sub">' + esc(a.name) + "</span>" : "");
     const status = a.online
-      ? '<span class="fb-pill good"><i class="fb-dot"></i>在线</span>'
+      ? '<span class="st-wrap"><span class="fb-pill good"><i class="fb-dot"></i>在线</span>' + pcStatePill(a) + "</span>"
       : '<span class="fb-pill"><i class="fb-dot"></i>离线</span>' + (a.lastSeen ? '<span class="pc-sub" title="' + esc(when(a.lastSeen)) + '">' + esc(ago(a.lastSeen)) + "</span>" : "");
     const host = lanHost(a);
     const addr = host || a.addr ? '<span class="pc-addr" title="' + esc(a.addr ? "公网 " + a.addr : "") + '">' + esc(host || a.addr) + "</span>" : '<span class="pc-ver">–</span>';
@@ -533,6 +559,17 @@ $("relaySave").onclick = async () => {
 
 let alertFormSet = false;
 function pcName(a) { return a.alias || a.name || a.id; }
+function pcStatePill(a) {
+  const st = a && a.state;
+  if (!st || !st.label) return "";
+  const cls = ({ good: "good", info: "info", warn: "warn", bad: "bad" })[st.tone] || "";
+  const tips = ["状态：" + st.label];
+  if (st.rule) tips.push("规则：" + st.rule);
+  if (st.detail) tips.push(st.detail);
+  if (typeof st.confidence === "number" && st.confidence > 0) tips.push("置信度 " + Math.round(st.confidence * 100) + "%");
+  if (st.since) tips.push("持续：" + ago(st.since));
+  return '<span class="fb-pill' + (cls ? " " + cls : "") + '" title="' + esc(tips.join("\n")) + '">' + esc(st.label) + "</span>";
+}
 function renderAlerts() {
   const al = state.alerts;
   if (!al) { $("alertState").textContent = "这个版本还没有掉线提醒"; return; }
@@ -598,6 +635,32 @@ function openTab(url) {
   return w;
 }
 
+// Forward the active FlyButter theme palette in the hash when opening the
+// standalone wall tab (which runs on an opaque origin without console CSS).
+function wallThemeHash() {
+  const root = document.documentElement;
+  const cs = getComputedStyle(root);
+  const g = (k) => cs.getPropertyValue(k).trim();
+  const scheme = (g("color-scheme") || "").includes("dark") || root.dataset.theme === "dark" ? "dark" : "light";
+  const vals = [
+    scheme,
+    g("--fb-bg"), g("--fb-card"), g("--fb-soft"), g("--fb-surface"),
+    g("--fb-line"), g("--fb-line-strong"),
+    g("--fb-text"), g("--fb-text-2"), g("--fb-muted"), g("--fb-faint"),
+    g("--fb-accent"), g("--fb-accent-hover"), g("--fb-accent-text"), g("--fb-accent-contrast"),
+    g("--fb-accent-soft"), g("--fb-accent-border"), g("--fb-accent-ring"),
+    g("--fb-card-94"), g("--fb-mask"),
+  ];
+  return vals[1] ? "fb=" + encodeURIComponent(vals.join("|")) : "";
+}
+function withWallTheme(url, extra) {
+  const parts = [];
+  if (extra) parts.push(extra);
+  const th = wallThemeHash();
+  if (th) parts.push(th);
+  return parts.length ? url + "#" + parts.join("&") : url;
+}
+
 async function wallLink() {
   const origin = consoleOrigin();
   const r = await invoke("wall.open", { origin });
@@ -607,7 +670,7 @@ async function wallLink() {
 $("openWall").onclick = async () => {
   try {
     const url = await wallLink();
-    const w = openTab(url);
+    const w = openTab(withWallTheme(url));
     if (!w) { $("wallLink").value = url; $("wallLinkBox").classList.add("show"); toast("浏览器拦截了新窗口，请用下面的链接打开", "error"); }
   } catch (e) { toast(errText(e), "error"); }
 };
@@ -615,7 +678,7 @@ $("openControl").onclick = async () => {
   try {
     const origin = consoleOrigin();
     const r = await invoke("wall.control", { origin });
-    const w = openTab((origin || "") + r.path);
+    const w = openTab(withWallTheme((origin || "") + r.path));
     if (!w) toast("浏览器拦截了新窗口，请允许本站弹出窗口后再点一次", "error");
   } catch (e) { toast(errText(e), "error"); }
 };
@@ -628,7 +691,7 @@ document.addEventListener("click", async (e) => {
   try {
     const origin = consoleOrigin();
     const r = await invoke(ctl ? "wall.control" : "wall.open", { origin });
-    const w = openTab((origin || "") + r.path + "#pc=" + encodeURIComponent(id) + (ctl ? "&ctl=1" : ""));
+    const w = openTab(withWallTheme((origin || "") + r.path, "pc=" + encodeURIComponent(id) + (ctl ? "&ctl=1" : "")));
     if (!w) toast("浏览器拦截了新窗口，请允许本站弹出窗口后再点一次", "error");
   } catch (err) { toast(errText(err), "error"); }
 });
@@ -670,6 +733,22 @@ $("download").onclick = async () => {
 };
 $("showManual").onclick = async () => {
   try { await agentInfo(); $("manualBox").classList.toggle("show"); }
+  catch (e) { toast(errText(e), "error"); }
+};
+function fillStateApi(r) {
+  const srv = r.server || ("（本中心地址）" + r.prefix);
+  $("sServer").value = srv;
+  $("sToken").value = r.token || "";
+  $("sCmd").textContent = 'python app.py --server "' + srv + '" --token "' + (r.token || "") + '"';
+  $("stateApiBox").classList.add("show");
+}
+$("showStateApi").onclick = async () => {
+  try { fillStateApi(await invoke("wall.stateApi", { origin: consoleOrigin() })); }
+  catch (e) { toast(errText(e), "error"); }
+};
+$("resetStateTok").onclick = async () => {
+  if (!confirm("重置状态识别令牌？旧令牌会立刻失效，需要更新推理服务的配置。")) return;
+  try { fillStateApi(await invoke("wall.resetStateToken", { origin: consoleOrigin() })); toast("令牌已重置"); }
   catch (e) { toast(errText(e), "error"); }
 };
 

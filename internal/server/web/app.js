@@ -28,6 +28,7 @@ const prefs = loadPrefs();
 // 画质 settings (0.8.0): saved on the center, entries left out = default.
 let quality = {};
 let qualityPcs = {}; // single-PC settings by agent id (0.9.0): fields set there win
+let stateFilter = ''; // '' = all, '__none__' = no recognised state, else label (1.1.0)
 
 // Inside FlyButter the page runs on an opaque origin where localStorage
 // throws, so view settings also live in the URL hash.
@@ -40,12 +41,14 @@ function loadPrefs() {
   if (h.has('stats')) p.stats = h.get('stats') === '1';
   if (h.has('dest')) p.destPath = h.get('dest');
   if (['auto', 'lan', 'wan'].includes(h.get('net'))) p.net = h.get('net');
+  if (h.has('fb')) p.fb = h.get('fb');
   return p;
 }
 function savePrefs() {
   try { localStorage.setItem('sw-prefs', JSON.stringify(prefs)); } catch {}
   const h = new URLSearchParams({ cols: prefs.cols, online: prefs.onlyOnline ? '1' : '0', stats: prefs.stats ? '1' : '0', net: prefs.net });
   if (prefs.destPath) h.set('dest', prefs.destPath);
+  if (prefs.fb) h.set('fb', prefs.fb);
   try { history.replaceState(null, '', '#' + h.toString()); } catch {}
 }
 function displayName(a) { return a.alias || a.name; }
@@ -136,7 +139,7 @@ class Tile {
     this.el = document.createElement('div');
     this.el.className = 'tile';
     // A card: the picture on top (查看 / 控制 on hover), name and state below.
-    this.el.innerHTML = '<div class="screen"><video muted autoplay playsinline></video><div class="msg"></div><div class="stat"></div>' +
+    this.el.innerHTML = '<div class="screen"><video muted autoplay playsinline></video><div class="state-badge" hidden></div><div class="msg"></div><div class="stat"></div>' +
       '<div class="hover"><button class="btn" data-a="view">查看</button><button class="btn primary" data-a="ctl">控制</button></div></div>' +
       '<div class="info"><span class="dot"></span><span class="name"></span><span class="meta"></span></div>';
     this.video = this.el.querySelector('video');
@@ -144,6 +147,7 @@ class Tile {
     this.paused = false;
     this.el._tile = this;
     if (viewObs) viewObs.observe(this.el);
+    this.badgeEl = this.el.querySelector('.state-badge');
     this.msgEl = this.el.querySelector('.msg');
     this.statEl = this.el.querySelector('.stat');
     this.metaEl = this.el.querySelector('.meta');
@@ -194,6 +198,17 @@ class Tile {
     if (own) html = '<span class="chip q" title="' + esc('这台单独设了画质：' + own) + '">单独画质</span>' + html;
     this.metaEl.innerHTML = html;
     this.ctlBtn.hidden = !(canControl && a.control);
+    const st = a.online && a.state && a.state.label ? a.state : null;
+    if (st) {
+      const tone = stateTone(st.tone);
+      this.badgeEl.className = 'state-badge tone-' + tone;
+      this.badgeEl.innerHTML = '<i class="state-dot"></i>' + esc(st.label);
+      this.badgeEl.title = stateTooltip(st);
+      this.badgeEl.hidden = false;
+    } else {
+      this.badgeEl.hidden = true;
+    }
+    if (focusTile === this) renderFocus();
   }
 
   setState(s, text) {
@@ -495,11 +510,75 @@ function reconcile() {
   openWanted();
 }
 
+function stateTone(t) {
+  return ['good', 'info', 'warn', 'bad', 'muted'].includes(t) ? t : 'muted';
+}
+function stateTooltip(st) {
+  const parts = ['状态：' + st.label];
+  if (st.rule) parts.push('规则：' + st.rule);
+  if (st.detail) parts.push(st.detail);
+  if (typeof st.confidence === 'number' && st.confidence > 0) parts.push('置信度 ' + Math.round(st.confidence * 100) + '%');
+  if (st.since) parts.push('开始于 ' + fmtAgo(new Date(st.since)));
+  return parts.join('\n');
+}
+function renderStateBar() {
+  const bar = $('stateBar');
+  const online = agents.filter((a) => a.online);
+  const counts = new Map(); // label -> { count, tone }
+  let unlabelled = 0;
+  for (const a of online) {
+    if (a.state && a.state.label) {
+      const cur = counts.get(a.state.label);
+      if (cur) cur.count++;
+      else counts.set(a.state.label, { count: 1, tone: stateTone(a.state.tone) });
+    } else {
+      unlabelled++;
+    }
+  }
+  if (!counts.size) {
+    if (stateFilter) stateFilter = '';
+    bar.hidden = true;
+    bar.innerHTML = '';
+    return;
+  }
+  if (stateFilter && stateFilter !== '__none__' && !counts.has(stateFilter)) stateFilter = '';
+  if (stateFilter === '__none__' && !unlabelled) stateFilter = '';
+  const items = [...counts.entries()].sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0], 'zh-CN'));
+  let html = '<button type="button" class="state-pill' + (!stateFilter ? ' on' : '') + '" data-sf="">全部状态 <b>' + online.length + '</b></button>';
+  for (const [label, info] of items) {
+    html += '<button type="button" class="state-pill tone-' + info.tone + (stateFilter === label ? ' on' : '') + '" data-sf="' + esc(label) + '"><i class="state-dot"></i>' + esc(label) + ' <b>' + info.count + '</b></button>';
+  }
+  if (unlabelled) {
+    html += '<button type="button" class="state-pill tone-muted' + (stateFilter === '__none__' ? ' on' : '') + '" data-sf="__none__"><i class="state-dot"></i>未识别 <b>' + unlabelled + '</b></button>';
+  }
+  bar.innerHTML = html;
+  bar.hidden = false;
+}
+$('stateBar').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sf]');
+  if (!b) return;
+  const v = b.dataset.sf;
+  stateFilter = stateFilter === v ? '' : v;
+  render();
+  schedulePauses();
+});
+
 function visibleTiles() {
-  return agents.map((a) => tiles.get(a.id)).filter((t) => t && (!prefs.onlyOnline || t.agent.online));
+  return agents.map((a) => tiles.get(a.id)).filter((t) => {
+    if (!t) return false;
+    if (prefs.onlyOnline && !t.agent.online) return false;
+    if (stateFilter) {
+      if (!t.agent.online) return false;
+      const lbl = t.agent.state && t.agent.state.label ? t.agent.state.label : '';
+      if (stateFilter === '__none__') return !lbl;
+      return lbl === stateFilter;
+    }
+    return true;
+  });
 }
 
 function render() {
+  renderStateBar();
   const list = visibleTiles();
   // Keep DOM order equal to the agent order without re-creating videos.
   const want = new Set(list.map((t) => t.el));
@@ -582,6 +661,16 @@ function renderFocus() {
   const t = focusTile;
   if (!t) return;
   $('fName').textContent = displayName(t.agent);
+  const fBadge = $('fBadge');
+  const st = t.agent.online && t.agent.state && t.agent.state.label ? t.agent.state : null;
+  if (st) {
+    fBadge.className = 'fbar-badge tone-' + stateTone(st.tone);
+    fBadge.innerHTML = '<i class="state-dot"></i>' + esc(st.label);
+    fBadge.title = stateTooltip(st);
+    fBadge.hidden = false;
+  } else {
+    fBadge.hidden = true;
+  }
   $('fDot').className = 'fbar-dot' + (t.state === 'live' ? ' live' : t.state === 'offline' ? '' : ' wait');
   const lockedNow = document.pointerLockElement === $('fStage');
   const readyNow = ctlReady(t);

@@ -24,6 +24,7 @@ type secrets struct {
 	ViewerKey   string `json:"viewerKey"`
 	ControlKey  string `json:"controlKey"`
 	RelaySecret string `json:"relaySecret"`
+	StateToken  string `json:"stateToken"`
 }
 
 func main() {
@@ -44,7 +45,9 @@ func main() {
 				return true, true
 			}
 			return server.Equal(t, sec.ViewerKey), false
-		}}
+		},
+		StateAuth: func(t string) bool { return server.Equal(t, sec.StateToken) },
+	}
 	if *relayUDP != "" {
 		var first, last int
 		if _, err := fmt.Sscanf(*relayUDP, "%d-%d", &first, &last); err != nil {
@@ -70,8 +73,8 @@ func main() {
 	if i := strings.LastIndex(port, ":"); i >= 0 {
 		port = port[i+1:]
 	}
-	fmt.Printf("\nFlyLan 服务已启动\n  打开多屏监看（只看）: http://%s:%s/?t=%s\n  打开远程控制（可控）: http://%s:%s/?t=%s\n  被控端参数: -server http://%s:%s -token %s\n\n",
-		host, port, sec.ViewerKey, host, port, sec.ControlKey, host, port, sec.AgentToken)
+	fmt.Printf("\nFlyLan 服务已启动\n  打开多屏监看（只看）: http://%s:%s/?t=%s\n  打开远程控制（可控）: http://%s:%s/?t=%s\n  被控端参数: -server http://%s:%s -token %s\n  状态识别接口: http://%s:%s  令牌: %s\n\n",
+		host, port, sec.ViewerKey, host, port, sec.ControlKey, host, port, sec.AgentToken, host, port, sec.StateToken)
 	log.Fatal(http.ListenAndServe(*addr, s.Handler()))
 }
 
@@ -86,6 +89,11 @@ func loadSecrets(path string) secrets {
 	if v := os.Getenv("FLYLAN_VIEWER_KEY"); v != "" {
 		s.ViewerKey = v
 	}
+	if v := os.Getenv("FLYLAN_STATE_TOKEN"); v != "" {
+		s.StateToken = v
+	} else if v := os.Getenv("SCREENWALL_STATE_TOKEN"); v != "" {
+		s.StateToken = v
+	}
 	changed := false
 	if s.AgentToken == "" {
 		s.AgentToken, changed = server.RandomSecret(), true
@@ -98,6 +106,9 @@ func loadSecrets(path string) secrets {
 	}
 	if s.RelaySecret == "" {
 		s.RelaySecret, changed = server.RandomSecret(), true
+	}
+	if s.StateToken == "" {
+		s.StateToken, changed = server.RandomSecret(), true
 	}
 	if changed {
 		b, _ := json.MarshalIndent(s, "", "  ")

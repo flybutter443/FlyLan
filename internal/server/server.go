@@ -50,22 +50,27 @@ type Config struct {
 	// outside viewer's offer.
 	Relay    func(who string) *proto.Relay
 	AgentICE func() []proto.ICEServer
-	Logf     func(string, ...any)
+	// StateAuth validates the API token used by an external state-recognition
+	// service to fetch agent snapshots and push recognised states (1.1.0).
+	StateAuth func(token string) bool
+	Logf      func(string, ...any)
 }
 
 type Server struct {
 	cfg  Config
 	logf func(string, ...any)
 
-	mu       sync.Mutex
-	known    map[string]*proto.AgentView // every agent ever seen, persisted
-	agents   map[string]*conn            // online agents by id
-	viewers  map[*conn]struct{}
-	sessions map[string]*session   // server session id → route
-	updates  map[string]*updateJob // agents told to update, by id
-	saveDue  bool
-	quality  proto.Quality            // 画质 settings for all PCs (0.8.0), persisted
-	pcs      map[string]proto.Quality // single-PC settings by agent id (0.9.0)
+	mu        sync.Mutex
+	known     map[string]*proto.AgentView // every agent ever seen, persisted
+	agents    map[string]*conn            // online agents by id
+	viewers   map[*conn]struct{}
+	sessions  map[string]*session   // server session id → route
+	updates   map[string]*updateJob // agents told to update, by id
+	snaps     map[string]*snapWaiter
+	snapCache map[string]cachedSnap
+	saveDue   bool
+	quality   proto.Quality            // 画质 settings for all PCs (0.8.0), persisted
+	pcs       map[string]proto.Quality // single-PC settings by agent id (0.9.0)
 }
 
 type conn struct {
@@ -90,7 +95,8 @@ type session struct {
 
 func New(cfg Config) *Server {
 	s := &Server{cfg: cfg, logf: cfg.Logf, known: map[string]*proto.AgentView{}, agents: map[string]*conn{},
-		viewers: map[*conn]struct{}{}, sessions: map[string]*session{}, updates: map[string]*updateJob{}}
+		viewers: map[*conn]struct{}{}, sessions: map[string]*session{}, updates: map[string]*updateJob{},
+		snaps: map[string]*snapWaiter{}, snapCache: map[string]cachedSnap{}}
 	if s.logf == nil {
 		s.logf = func(string, ...any) {}
 	}
@@ -260,6 +266,7 @@ func (s *Server) load() {
 		for i := range list {
 			v := list[i]
 			v.Online = false
+			v.State = nil
 			s.known[v.ID] = &v
 		}
 	}
@@ -280,7 +287,12 @@ func (s *Server) save() {
 func (s *Server) listLocked() []proto.AgentView {
 	list := make([]proto.AgentView, 0, len(s.known))
 	for _, v := range s.known {
-		list = append(list, *v)
+		cp := *v
+		if v.State != nil {
+			st := *v.State
+			cp.State = &st
+		}
+		list = append(list, cp)
 	}
 	sort.Slice(list, func(i, j int) bool { return naturalLess(list[i].Display(), list[j].Display()) })
 	return list
@@ -362,6 +374,9 @@ func (s *Server) Handler() http.Handler {
 	files := http.FileServer(http.FS(static))
 	mux.HandleFunc("/ws/agent", s.serveAgent)
 	mux.HandleFunc("/ws/viewer", s.serveViewer)
+	mux.HandleFunc("/api/state/agents", s.serveStateAgents)
+	mux.HandleFunc("/api/state/snap", s.serveStateSnap)
+	mux.HandleFunc("/api/state/report", s.serveStateReport)
 	for path, h := range s.cfg.Routes {
 		mux.HandleFunc(path, h)
 	}
@@ -434,7 +449,7 @@ func (s *Server) serveAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer c.CloseNow()
-	c.SetReadLimit(1 << 20)
+	c.SetReadLimit(4 << 20)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
@@ -491,6 +506,7 @@ func (s *Server) serveAgent(w http.ResponseWriter, r *http.Request) {
 		s.dropAgentLocked(out)
 		if v := s.known[info.ID]; v != nil {
 			v.Online = false
+			v.State = nil
 			v.LastSeen = time.Now().UnixMilli()
 		}
 		s.save()
@@ -505,6 +521,7 @@ func (s *Server) dropAgentLocked(a *conn) {
 	if s.agents[a.id] == a {
 		delete(s.agents, a.id)
 	}
+	s.failAgentSnapsLocked(a.id)
 	for id, se := range s.sessions {
 		if se.agent == a.id {
 			se.viewer.post(proto.Message{Type: proto.TypeClose, Session: se.viewerLocal, Agent: a.id})
@@ -516,6 +533,10 @@ func (s *Server) dropAgentLocked(a *conn) {
 func (s *Server) fromAgent(agentID string, m proto.Message) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if m.Type == proto.TypeSnap {
+		s.deliverSnapLocked(agentID, m)
+		return
+	}
 	if m.Type == proto.TypeUpdate {
 		v := s.known[agentID]
 		if v == nil {

@@ -7,4 +7,6 @@ data/
 packages/fly.lan/bin/
 packages/fly.lan/agent/
 packages/fly.lan/SIGNATURE
+state-service/data/
+state-service/__pycache__/
 .DS_Store

@@ -76,6 +76,7 @@ type Agent struct {
 	updating     bool
 	updateFailAt time.Time
 	updateErr    string
+	snapMu       sync.Mutex
 }
 
 // Outside profiles: wall tiles about 0.4 Mbps each, the enlarged PC up to
@@ -238,7 +239,7 @@ func (a *Agent) session(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	c.SetReadLimit(1 << 20)
+	c.SetReadLimit(4 << 20)
 	defer c.CloseNow()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
@@ -336,6 +337,8 @@ func (a *Agent) handle(m proto.Message) {
 		if m.Quality != nil {
 			a.applyQuality(*m.Quality)
 		}
+	case proto.TypeSnap:
+		go a.handleSnap(m.Session, m.Snap)
 	}
 }
 

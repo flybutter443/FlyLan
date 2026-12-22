@@ -21,7 +21,7 @@ import (
 
 const (
 	pluginID      = "fly.lan"
-	pluginVersion = "1.0.1"
+	pluginVersion = "1.1.0"
 	prefix        = "/p/" + pluginID
 )
 
@@ -85,9 +85,10 @@ func newWorker(dir string) (*worker, error) {
 		AgentVersion: pluginVersion,
 		Routes: map[string]http.HandlerFunc{"/download": w.downloadPage, "/agent.zip": w.agentKit,
 			"/update/": w.updateFile},
-		Relay:    w.relay.viewer,
-		AgentICE: w.relay.agentICE,
-		Logf:     log.Printf,
+		Relay:     w.relay.viewer,
+		AgentICE:  w.relay.agentICE,
+		StateAuth: func(t string) bool { return server.Equal(t, w.secrets.stateToken()) },
+		Logf:      log.Printf,
 	})
 	w.alerts = newAlerter(dir, w.hub.Agents)
 	return w, nil
@@ -177,6 +178,24 @@ func (w *worker) Invoke(ctx context.Context, method string, payload json.RawMess
 		n := w.tickets.revoke(scopeView, scopeControl)
 		w.hub.DropViewers()
 		return marshal(map[string]any{"revoked": n})
+	case "wall.stateApi":
+		origin := cleanOrigin(in.Origin)
+		out := map[string]any{"token": w.secrets.stateToken(), "prefix": prefix}
+		if origin != "" {
+			out["server"] = origin + prefix
+		}
+		return marshal(out)
+	case "wall.resetStateToken":
+		tok, err := w.secrets.resetStateToken()
+		if err != nil {
+			return nil, err
+		}
+		origin := cleanOrigin(in.Origin)
+		out := map[string]any{"token": tok, "prefix": prefix}
+		if origin != "" {
+			out["server"] = origin + prefix
+		}
+		return marshal(out)
 	}
 	return nil, errors.New("unknown method " + method)
 }

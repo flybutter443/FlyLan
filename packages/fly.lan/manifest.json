@@ -2,10 +2,10 @@
   "apiVersion": "v1",
   "id": "fly.lan",
   "name": "FlyLan 局域网远控",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "kernel": ">=0.8.7",
   "runtime": 2,
-  "description": "局域网多机实时画面与低延迟远程控制：在被控 Windows 电脑安装被控端（控制台一键下载预配置安装包），一页同时监看多台电脑实时画面，点开任意一台 1080p60 高清查看与远程控制键鼠（支持硬件编码、独立画质调节、剪贴板同步、文件拖放与批量群发）。局域网内 WebRTC 直连不经服务器；外网访问自动切换自适应码率并支持中心 TURN 中转。被控端以 Windows 系统服务运行，支持开机在线、锁屏、登录界面与 UAC 弹窗控制，跟随插件自动签名更新，并支持自定义时段离线消息中心与铃声告警。",
+  "description": "局域网多机实时画面与低延迟远程控制：在被控 Windows 电脑安装被控端（控制台一键下载预配置安装包），一页同时监看多台电脑实时画面，点开任意一台 1080p60 高清查看与远程控制键鼠（支持 D3D11 全 GPU 零拷贝管线、硬件编码、独立画质调节、剪贴板同步、文件拖放与批量群发）。控制台与独立多屏页全面适配 FlyButter 主题风格与自定义主题色；内置状态识别接口（/api/state/*，配合 state-service 支持纯规则与 YOLO 状态标签及按状态筛选）。局域网内 WebRTC 直连不经服务器；外网访问自动切换自适应码率并支持中心 TURN 中转。被控端以 Windows 系统服务运行，支持开机在线、锁屏、登录界面与 UAC 弹窗控制，跟随插件自动签名更新，并支持自定义时段离线消息中心与铃声告警。",
   "activation": "on-demand",
   "binary": "bin/worker",
   "permissions": [
@@ -79,6 +79,17 @@
             "id": "wall.alerts",
             "label": "设置掉线提醒",
             "method": "wall.alerts"
+          },
+          {
+            "id": "wall.stateApi",
+            "label": "查看状态识别接口",
+            "method": "wall.stateApi"
+          },
+          {
+            "id": "wall.resetStateToken",
+            "label": "重置状态识别令牌",
+            "method": "wall.resetStateToken",
+            "danger": true
           }
         ]
       }

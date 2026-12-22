@@ -1,0 +1,9 @@
+# 基础依赖（纯规则 + Web 调试面板，开箱即用）
+Flask>=3.0.0
+Pillow>=10.0.0
+
+# 可选：YOLO 支持（二选一安装即可）
+# 方式 1（推荐，直接支持 .pt 和 .onnx）：
+#   pip install ultralytics
+# 方式 2（轻量无 PyTorch，仅支持导出的 YOLOv8/v11 .onnx 模型）：
+#   pip install onnxruntime numpy

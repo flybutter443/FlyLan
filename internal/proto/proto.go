@@ -41,6 +41,42 @@ type Message struct {
 	// single-PC settings by agent id. A viewer saves one PC's settings by
 	// sending quality with Agent set; an empty Quality drops them.
 	QualityPCs map[string]Quality `json:"qualityPcs,omitempty"`
+	// Snap (snap, server ↔ agent; 1.1.0) asks an agent for one still JPEG
+	// frame (for the state recognition service) and carries the reply back.
+	Snap *Snap `json:"snap,omitempty"`
+}
+
+// Snap carries a still-frame request (server → agent) or reply (agent →
+// server), correlated by Message.Session.
+type Snap struct {
+	Width   int    `json:"w,omitempty"`       // request: max width (default 960); reply: actual width
+	Height  int    `json:"h,omitempty"`       // reply: actual height
+	Quality int    `json:"q,omitempty"`       // request: JPEG quality 30..95 (default 75)
+	JPEG    string `json:"jpeg,omitempty"`    // reply: base64-encoded JPEG
+	Desktop string `json:"desktop,omitempty"` // Windows input desktop (Default / Winlogon / Screen-saver)
+	Window  string `json:"window,omitempty"`  // foreground window title (best-effort)
+}
+
+// PCState is the recognised target state reported by an external inference
+// service and shown as a badge on the wall card and console PC list (1.1.0).
+type PCState struct {
+	Label      string  `json:"label"`                // short state name shown on the badge
+	Tone       string  `json:"tone,omitempty"`       // good | info | warn | bad | muted
+	Detail     string  `json:"detail,omitempty"`     // extra context shown in tooltips
+	Rule       string  `json:"rule,omitempty"`       // matched rule name/id
+	Confidence float64 `json:"confidence,omitempty"` // 0..1 optional confidence
+	Since      int64   `json:"since,omitempty"`      // unix ms when this label started
+	UpdatedAt  int64   `json:"updatedAt,omitempty"`  // unix ms of the latest report
+}
+
+// NormalizeTone keeps only known badge tones, defaulting to "muted".
+func NormalizeTone(s string) string {
+	switch s {
+	case "good", "info", "warn", "bad", "muted":
+		return s
+	default:
+		return "muted"
+	}
 }
 
 // ProfileSpec is one picture quality: maximum width (never upscaled),
@@ -177,6 +213,8 @@ const (
 	TypeRelay = "relay"
 	// TypeQuality carries the wall's 画质 settings (0.8.0), see Message.Quality.
 	TypeQuality = "quality"
+	// TypeSnap asks an agent for a single still JPEG frame and returns it (1.1.0).
+	TypeSnap = "snap"
 )
 
 // AgentInfo is what an agent says about itself when it connects.
@@ -209,10 +247,11 @@ type AgentInfo struct {
 // AgentView is one tile on the wall: a known agent, online or not.
 type AgentView struct {
 	AgentInfo
-	Alias    string `json:"alias,omitempty"` // name set in the console, shown instead of Name
-	Online   bool   `json:"online"`
-	Addr     string `json:"addr,omitempty"`
-	LastSeen int64  `json:"lastSeen"` // unix ms
+	Alias    string   `json:"alias,omitempty"` // name set in the console, shown instead of Name
+	Online   bool     `json:"online"`
+	Addr     string   `json:"addr,omitempty"`
+	LastSeen int64    `json:"lastSeen"`        // unix ms
+	State    *PCState `json:"state,omitempty"` // latest recognised state (1.1.0)
 }
 
 // Control is sent over the WebRTC data channel "ctl", browser → agent.
