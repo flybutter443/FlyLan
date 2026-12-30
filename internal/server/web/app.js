@@ -159,8 +159,7 @@ class Tile {
       if (selectMode) { toggleSelect(this); return; }
       if (!this.agent.online) return;
       const wantCtl = !!e.target.closest('[data-a="ctl"]');
-      openFocus(this);
-      if (wantCtl) controlWhenLive(this);
+      openFocus(this, wantCtl);
     });
     this.stats = {};
     this.prev = null;
@@ -253,13 +252,13 @@ class Tile {
     const pc = new RTCPeerConnection(conf);
     this.pc = pc;
     const tr = pc.addTransceiver('video', { direction: 'recvonly' });
+    this.receiver = tr.receiver;
     try {
       const caps = RTCRtpReceiver.getCapabilities('video').codecs;
       const h264 = caps.filter((c) => /h264/i.test(c.mimeType));
       if (h264.length) tr.setCodecPreferences(h264.concat(caps.filter((c) => !/h264/i.test(c.mimeType))));
     } catch {}
-    try { tr.receiver.jitterBufferTarget = 0; } catch {}
-    try { tr.receiver.playoutDelayHint = 0; } catch {}
+    this.lowLatency();
     const dc = pc.createDataChannel('ctl');
     this.dc = dc;
     dc.onopen = () => {
@@ -286,9 +285,14 @@ class Tile {
       else if (s.t === 'err' && focusTile === this && controlling) flash('操作未生效：' + String(s.text || ''), true);
     };
     pc.ontrack = (e) => {
+      if (e.receiver) this.receiver = e.receiver;
+      this.lowLatency();
       this.stream = new MediaStream([e.track]);
       this.video.srcObject = this.stream;
-      if (focusTile === this) $('fVideo').srcObject = this.stream;
+      if (focusTile === this) {
+        $('fVideo').srcObject = this.stream;
+        $('fVideo').play().catch(() => {});
+      }
     };
     pc.onconnectionstatechange = () => {
       if (this.pc !== pc) return;
@@ -348,8 +352,9 @@ class Tile {
     clearTimeout(this.retryTimer);
     const oldPc = this.pc;
     const oldSession = this.session;
-    this.pc = null; this.dc = null; this.session = null; this.prev = null; this.agentStat = null; this.stuck = 0; this.cursor = '';
+    this.pc = null; this.dc = null; this.receiver = null; this.session = null; this.prev = null; this.agentStat = null; this.stuck = 0; this.cursor = '';
     this.paused = false;
+    this.el.classList.remove('paused');
     this.video.srcObject = null;
     if (oldPc) {
       if (oldSession) send({ type: 'close', session: oldSession });
@@ -368,9 +373,21 @@ class Tile {
     if (focusTile === this) applyCursor();
   }
 
+  lowLatency() {
+    if (!this.receiver) return;
+    try { this.receiver.jitterBufferTarget = 0; } catch {}
+    try { this.receiver.playoutDelayHint = 0; } catch {}
+  }
+
   setQuality(q) {
     this.want = q;
+    const wasPaused = this.paused;
     this.paused = this.shouldPause();
+    if (wasPaused !== this.paused) {
+      this.stuck = 0; this.prev = null;
+      this.el.classList.toggle('paused', this.paused);
+      if (!this.paused) this.lowLatency();
+    }
     if (this.dc && this.dc.readyState === 'open') this.dc.send(JSON.stringify({ q: this.paused ? 'off' : q }));
   }
 
@@ -389,6 +406,7 @@ class Tile {
     this.paused = want;
     this.stuck = 0; this.prev = null;
     this.el.classList.toggle('paused', want);
+    if (!want) this.lowLatency();
     if (this.dc && this.dc.readyState === 'open') this.dc.send(JSON.stringify({ q: want ? 'off' : this.want }));
   }
 
@@ -461,13 +479,27 @@ function iceGathered(pc, ms) {
   });
 }
 
-// schedulePauses: a picture that is wanted again resumes at once; pausing
-// waits a moment so a quick scroll or tab switch does not restart streams.
+// schedulePauses: a picture that is wanted again resumes at once (or after a
+// short resumeDelay when closing focus, so quickly picking another PC does not
+// wake every other tile on the wall). Focusing one PC pauses all other tiles
+// immediately; scrolling or tab switches still debounce pausing by 2 s.
 let pauseTimer = 0;
-function schedulePauses() {
-  for (const t of tiles.values()) if (t.paused && !t.shouldPause()) t.applyPause();
+let resumeTimer = 0;
+function schedulePauses(opts) {
+  const immediatePause = !!(opts && opts.immediatePause);
+  const resumeDelay = (opts && opts.resumeDelay) || 0;
   clearTimeout(pauseTimer);
-  pauseTimer = setTimeout(() => { for (const t of tiles.values()) t.applyPause(); }, 2000);
+  clearTimeout(resumeTimer);
+  const doResume = () => {
+    for (const t of tiles.values()) if (t.paused && !t.shouldPause()) t.applyPause();
+  };
+  if (resumeDelay > 0) resumeTimer = setTimeout(doResume, resumeDelay);
+  else doResume();
+  if (immediatePause) {
+    for (const t of tiles.values()) if (!t.paused && t.shouldPause()) t.applyPause();
+  } else {
+    pauseTimer = setTimeout(() => { for (const t of tiles.values()) t.applyPause(); }, 2000);
+  }
 }
 const viewObs = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => {
   for (const e of entries) { const t = e.target._tile; if (t) t.inView = e.isIntersecting; }
@@ -491,8 +523,7 @@ function openWanted() {
   wantPc = null;
   savePrefs(); // rewrites the hash without pc/ctl
   if (late || selectMode) return;
-  openFocus(t);
-  if (w.ctl) controlWhenLive(t);
+  openFocus(t, w.ctl);
 }
 
 function reconcile() {
@@ -619,21 +650,23 @@ function layout() {
 
 let pendingCtl = null; // 控制 pressed on a card: take control once it is live
 
-function controlWhenLive(t) {
-  if (!(canControl && t.agent.control)) return;
-  if (t.state === 'live') setControl(true);
-  else pendingCtl = t;
-}
-
-function openFocus(t) {
+function openFocus(t, wantCtl) {
   pendingCtl = null;
-  if (focusTile && focusTile !== t) setControl(false);
+  if (focusTile && focusTile !== t) setControl(false, { keepQuality: true });
   const old = focusTile;
   focusTile = t;
   if (old && old !== t) old.setQuality('low'); // paused now: it is behind the enlarged PC
-  t.setQuality('high');
-  schedulePauses();
+  const takeCtl = !!(wantCtl && canControl && t.agent.control);
+  if (takeCtl && t.state === 'live') {
+    // Request ctl directly without spinning up an intermediate high encoder.
+    setControl(true);
+  } else {
+    t.setQuality('high');
+    if (takeCtl) pendingCtl = t;
+  }
+  schedulePauses({ immediatePause: true });
   $('fVideo').srcObject = t.stream || null;
+  $('fVideo').play().catch(() => {});
   $('focus').hidden = false;
   renderFocus();
 }
@@ -641,10 +674,12 @@ function openFocus(t) {
 function closeFocus() {
   pendingCtl = null;
   setCC(false);
-  setControl(false);
+  setControl(false, { keepQuality: true });
   if (focusTile) focusTile.setQuality('low');
   focusTile = null;
-  schedulePauses();
+  // Delay waking paused wall thumbnails briefly so quickly switching to
+  // another PC does not wake every other machine on the wall.
+  schedulePauses({ resumeDelay: 250 });
   $('fVideo').srcObject = null;
   $('focus').hidden = true;
   if (document.fullscreenElement === $('focus')) document.exitFullscreen().catch(() => {});
@@ -773,7 +808,7 @@ function sendInput(m) {
   try { t.dc.send(JSON.stringify(m)); return true; } catch { return false; }
 }
 
-function setControl(on) {
+function setControl(on, opts) {
   if (on && !(focusTile && canControl && focusTile.agent.control)) return;
   if (!on && controlling) {
     sendInput({ i: 'x' }); // let go of anything still held
@@ -783,7 +818,7 @@ function setControl(on) {
   controlling = on;
   // While controlling, watch the picture without the pointer and draw the
   // pointer here; back to the normal high quality afterwards.
-  if (focusTile) focusTile.setQuality(on ? 'ctl' : 'high');
+  if (focusTile && !(opts && opts.keepQuality)) focusTile.setQuality(on ? 'ctl' : 'high');
   $('focus').classList.toggle('controlling', on);
   applyCursor();
   if (on) { $('fStage').focus(); lockKeys(); }

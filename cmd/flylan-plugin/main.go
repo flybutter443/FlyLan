@@ -21,7 +21,7 @@ import (
 
 const (
 	pluginID      = "fly.lan"
-	pluginVersion = "1.2.0"
+	pluginVersion = "1.2.1"
 	prefix        = "/p/" + pluginID
 )
 

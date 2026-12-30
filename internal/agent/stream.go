@@ -186,14 +186,20 @@ func (s *Stream) Quality() (p Profile, lag int, reduced, netDown bool) {
 
 // Switch points sub at stream s. The old stream keeps feeding it until s
 // produces a keyframe; an in-process native encoder immediately forces an IDR.
+// Any previously requested stream that has not taken over yet is dropped at
+// once so rapid low -> high -> ctl transitions do not spin up multiple encoders.
 func (s *Stream) Switch(sub *Sub) {
 	sub.mu.Lock()
 	if sub.closed || sub.want == s {
 		sub.mu.Unlock()
 		return
 	}
+	prevWant, cur := sub.want, sub.cur
 	sub.want, sub.paused = s, false
 	sub.mu.Unlock()
+	if prevWant != nil && prevWant != cur && prevWant != s {
+		prevWant.remove(sub)
+	}
 	s.add(sub)
 	s.RequestKeyFrame()
 }
@@ -493,21 +499,49 @@ func (s *Stream) deliver(fr *Frame) {
 	}
 }
 
-// write must hold sub.mu.
-func (sub *Sub) write(fr *Frame) {
-	now := time.Now()
-	d := time.Second / 30
-	if !sub.last.IsZero() {
-		d = now.Sub(sub.last)
-		if d < time.Millisecond {
-			d = time.Millisecond
-		} else if d > 200*time.Millisecond {
-			d = 200 * time.Millisecond
+type sampleWriter interface {
+	WriteSample(media.Sample) error
+}
+
+// writeSampleAt stamps data at the wall-clock time now so RTP timestamps stay
+// aligned with RTCP Sender Reports across arbitrary pauses (e.g. when a wall
+// tile is paused with q:"off" while another PC is controlled).
+//
+// Pion's TrackLocalStaticSample advances its packetizer timestamp AFTER
+// packetizing the sample's payload, and skips timestamps without emitting RTP
+// packets when Data is empty. Advancing by the real wall-clock gap first (in
+// <=1h chunks to avoid uint32 90kHz overflow) and then writing Data with
+// Duration 0 ensures the resumed frame carries the true current timestamp
+// instead of a stale pre-pause timestamp that poisons Chrome's jitter buffer.
+func writeSampleAt(w sampleWriter, now time.Time, last *time.Time, data []byte) error {
+	if last.IsZero() {
+		*last = now
+	} else {
+		elapsed := now.Sub(*last)
+		if elapsed < time.Millisecond {
+			elapsed = time.Millisecond
+			*last = last.Add(time.Millisecond)
+		} else {
+			*last = now
+		}
+		for elapsed > 0 {
+			chunk := elapsed
+			if chunk > time.Hour {
+				chunk = time.Hour
+			}
+			if err := w.WriteSample(media.Sample{Duration: chunk}); err != nil {
+				return err
+			}
+			elapsed -= chunk
 		}
 	}
-	sub.last = now
+	return w.WriteSample(media.Sample{Data: data, Duration: 0})
+}
+
+// write must hold sub.mu.
+func (sub *Sub) write(fr *Frame) {
 	sub.w, sub.h = fr.Width, fr.Height
-	_ = sub.track.WriteSample(media.Sample{Data: fr.Data, Duration: d})
+	_ = writeSampleAt(sub.track, time.Now(), &sub.last, fr.Data)
 	sub.frames.Add(1)
 }
 
