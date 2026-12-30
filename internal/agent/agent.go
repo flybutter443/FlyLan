@@ -77,6 +77,12 @@ type Agent struct {
 	updateFailAt time.Time
 	updateErr    string
 	snapMu       sync.Mutex
+
+	ffEncMu    sync.Mutex
+	ffEnc      string // lazily probed ffmpeg encoder when runtime falls back from native
+	nativeMu   sync.Mutex
+	native     *nativeHub
+	nativeRefs int
 }
 
 // Outside profiles: wall tiles about 0.4 Mbps each, the enlarged PC up to
@@ -101,20 +107,38 @@ func New(ctx context.Context, cfg Config) (*Agent, error) {
 	if a.logf == nil {
 		a.logf = func(string, ...any) {}
 	}
-	ff, err := FindFFmpeg(cfg.FFmpeg)
-	if err != nil {
-		return nil, fmt.Errorf("ffmpeg not found (put ffmpeg next to the agent): %w", err)
-	}
+	ff, ffErr := FindFFmpeg(cfg.FFmpeg)
 	a.ffmpeg = ff
 	a.encoder = cfg.Encoder
+	if a.encoder == "" && wantsNativeSource(cfg.Sources) {
+		if ne := probeNative(ctx, a.logf); ne != "" {
+			a.encoder = ne
+		}
+	} else if a.encoder == "native" || isNativeEncoder(a.encoder) {
+		if ne := probeNative(ctx, a.logf); ne != "" {
+			if a.encoder == "native" || a.encoder == ne {
+				a.encoder = ne
+			}
+		} else {
+			a.encoder = ""
+		}
+	}
 	if a.encoder == "" {
+		if ffErr != nil {
+			return nil, fmt.Errorf("native hardware encoder unavailable and ffmpeg not found: %w", ffErr)
+		}
 		a.encoder = ProbeEncoder(ctx, ff, a.logf)
+	} else if !isNativeEncoder(a.encoder) && ffErr != nil {
+		return nil, fmt.Errorf("ffmpeg not found (put ffmpeg next to the agent): %w", ffErr)
 	}
 	a.sources = cfg.Sources
 	if len(a.sources) == 0 {
 		a.sources = defaultSourcesFor(a.encoder)
+		if a.ffmpeg == "" && isNativeEncoder(a.encoder) {
+			a.sources = []string{nativeSource}
+		}
 	}
-	a.logf("ffmpeg %s, encoder %s, sources %v", ff, a.encoder, a.sources)
+	a.logf("encoder %s, sources %v (ffmpeg %s)", a.encoder, a.sources, ff)
 
 	se := webrtc.SettingEngine{}
 	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
@@ -179,10 +203,38 @@ func (a *Agent) setSource(s string) {
 func (a *Agent) currentSource() string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.source == "" {
+	if a.source == "" && len(a.sources) > 0 {
 		return a.sources[0]
 	}
 	return a.source
+}
+
+// ffmpegEncoder resolves an ffmpeg encoder name for fallback sources.
+func (a *Agent) ffmpegEncoder() (string, error) {
+	if !isNativeEncoder(a.encoder) {
+		return a.encoder, nil
+	}
+	if a.ffmpeg == "" {
+		return "", errors.New("ffmpeg unavailable for fallback")
+	}
+	a.ffEncMu.Lock()
+	defer a.ffEncMu.Unlock()
+	if a.ffEnc == "" {
+		a.ffEnc = ProbeEncoder(context.Background(), a.ffmpeg, a.logf)
+	}
+	return a.ffEnc, nil
+}
+
+func (a *Agent) activeEncoder() string {
+	if isNativeEncoder(a.encoder) && a.currentSource() != nativeSource {
+		a.ffEncMu.Lock()
+		fe := a.ffEnc
+		a.ffEncMu.Unlock()
+		if fe != "" {
+			return fe
+		}
+	}
+	return a.encoder
 }
 
 // Run keeps the signalling connection up until ctx ends.
@@ -475,17 +527,18 @@ func (a *Agent) answer(session, offer string, control, wan bool, ice []proto.ICE
 	}
 	sub := &Sub{track: track}
 	p := &peer{pc: pc, sub: sub, control: control, wan: wan}
-	go func() { // drain RTCP so NACK/reports keep working; outside viewers' loss steers the bitrate
+	go func() { // drain RTCP: handle PLI/FIR instant keyframes and outside loss reports
 		buf := make([]byte, 1500)
 		for {
 			n, _, err := sender.Read(buf)
 			if err != nil {
 				return
 			}
-			if !wan {
-				continue
+			loss, hasLoss, wantKey := parseRTCP(buf[:n])
+			if wantKey {
+				sub.requestKeyFrame()
 			}
-			if loss, ok := rtcpLoss(buf[:n]); ok {
+			if wan && hasLoss {
 				sub.report(loss)
 			}
 		}
@@ -625,7 +678,7 @@ func (a *Agent) statLoop(dc *webrtc.DataChannel, sub *Sub, done chan struct{}) {
 		w, h := sub.w, sub.h
 		sub.mu.Unlock()
 		st := proto.Stat{Type: "stat", Quality: q, FPS: int(sub.frames.Swap(0)),
-			Encoder: a.encoder, Source: a.currentSource(), Width: w, Height: h}
+			Encoder: a.activeEncoder(), Source: a.currentSource(), Width: w, Height: h}
 		if cur != nil {
 			p, lag, reduced, netDown := cur.Quality()
 			st.Lag, st.Reduced, st.NetDown = lag, reduced, netDown
@@ -667,4 +720,5 @@ func (a *Agent) closeAll() {
 	for _, p := range peers {
 		a.closeP(p)
 	}
+	a.closeNative()
 }

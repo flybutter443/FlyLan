@@ -30,7 +30,16 @@ type Sub struct {
 	paused bool
 }
 
-// Stream runs one ffmpeg for one profile while it has subscribers.
+// liveControls lets a running in-process native encoder apply quality changes
+// and instant keyframe requests (RTCP PLI/FIR or viewer switch) without
+// restarting the stream.
+type liveControls interface {
+	ApplyProfile(p Profile) bool
+	RequestKeyFrame()
+}
+
+// Stream runs one encoder session (in-process native GPU pipeline or ffmpeg
+// fallback) for one profile while it has subscribers.
 type Stream struct {
 	a       *Agent
 	profile Profile
@@ -43,9 +52,11 @@ type Stream struct {
 	// net is set on the outside (WAN) streams only: it follows what the
 	// viewers' networks can carry. Guarded by mu.
 	net *netAdapt
-	// stop ends the running ffmpeg; reconf makes that end a restart on a
-	// new profile (画质 settings changed). Both guarded by mu.
+	// stop ends the running encoder; live handles hot in-process updates
+	// without restarting; reconf makes an ffmpeg stop restart on a new
+	// profile (画质 settings changed). Guarded by mu.
 	stop   context.CancelFunc
+	live   liveControls
 	reconf bool
 }
 
@@ -61,8 +72,9 @@ func newWANStream(a *Agent, p Profile) *Stream {
 }
 
 // setProfile switches the stream to a new configured profile (the wall's
-// 画质 settings, 0.8.0). A running ffmpeg restarts on it; viewers keep the
-// last picture until the new stream's first keyframe.
+// 画质 settings, 0.8.0). An in-process native encoder applies bitrate/FPS hot
+// without restarting; ffmpeg restarts on it while viewers keep the last
+// picture until the new stream's first keyframe.
 func (s *Stream) setProfile(p Profile) bool {
 	s.mu.Lock()
 	p.Name, p.NoMouse = s.profile.Name, s.profile.NoMouse
@@ -75,6 +87,12 @@ func (s *Stream) setProfile(p Profile) bool {
 	if s.net != nil {
 		s.net = newNetAdapt(p)
 	}
+	live := s.live
+	cur := s.currentLocked()
+	if live != nil && live.ApplyProfile(cur) {
+		s.mu.Unlock()
+		return true
+	}
 	stop := s.stop
 	s.reconf = stop != nil
 	s.mu.Unlock()
@@ -82,6 +100,17 @@ func (s *Stream) setProfile(p Profile) bool {
 		stop()
 	}
 	return true
+}
+
+// RequestKeyFrame asks an active in-process native encoder for an immediate
+// IDR keyframe (e.g. on viewer switch or RTCP PLI/FIR).
+func (s *Stream) RequestKeyFrame() {
+	s.mu.Lock()
+	live := s.live
+	s.mu.Unlock()
+	if live != nil {
+		live.RequestKeyFrame()
+	}
 }
 
 // Profile is the configured profile (before any step down).
@@ -123,6 +152,19 @@ func (sub *Sub) report(loss float64) {
 	}
 }
 
+// requestKeyFrame asks the viewer's target (or current) stream for an instant IDR.
+func (sub *Sub) requestKeyFrame() {
+	sub.mu.Lock()
+	target := sub.want
+	if target == nil {
+		target = sub.cur
+	}
+	sub.mu.Unlock()
+	if target != nil {
+		target.RequestKeyFrame()
+	}
+}
+
 // errLevel ends an ffmpeg run so it restarts on another quality level.
 var errLevel = errString("quality level changed")
 
@@ -143,7 +185,7 @@ func (s *Stream) Quality() (p Profile, lag int, reduced, netDown bool) {
 }
 
 // Switch points sub at stream s. The old stream keeps feeding it until s
-// produces a keyframe.
+// produces a keyframe; an in-process native encoder immediately forces an IDR.
 func (s *Stream) Switch(sub *Sub) {
 	sub.mu.Lock()
 	if sub.closed || sub.want == s {
@@ -153,6 +195,7 @@ func (s *Stream) Switch(sub *Sub) {
 	sub.want, sub.paused = s, false
 	sub.mu.Unlock()
 	s.add(sub)
+	s.RequestKeyFrame()
 }
 
 func (s *Stream) add(sub *Sub) {
@@ -269,7 +312,7 @@ func (s *Stream) run() {
 			backoff = time.Second
 			continue
 		}
-		log("%s: ffmpeg (%s, %s) ended after %d frames: %v", s.profile.Name, source, s.a.encoder, n, err)
+		log("%s: %s (%s, %s) ended after %d frames: %v", s.profile.Name, map[bool]string{true: "native", false: "ffmpeg"}[source == nativeSource], source, s.a.activeEncoder(), n, err)
 		if n == 0 && time.Since(started) < 10*time.Second && srcIdx+1 < len(sources) {
 			srcIdx++
 			log("%s: falling back to capture source %s", s.profile.Name, sources[srcIdx])
@@ -285,9 +328,16 @@ func (s *Stream) run() {
 	}
 }
 
-// encode runs ffmpeg once and forwards frames until it exits or nobody
-// watches any more.
+// encode runs one capture/encode session for source: in-process native GPU
+// pipeline for dxgi_native, or ffmpeg subprocess for all fallback sources.
 func (s *Stream) encode(source string) (int, error) {
+	if source == nativeSource {
+		return s.encodeNative()
+	}
+	ffEnc, err := s.a.ffmpegEncoder()
+	if err != nil {
+		return 0, err
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	s.mu.Lock()
@@ -301,7 +351,7 @@ func (s *Stream) encode(source string) (int, error) {
 	}()
 	gen := deskGen.Load() // before ffmpeg picks its desktop
 	var stderr bytes.Buffer
-	out, wait, err := startFFmpeg(ctx, s.a.ffmpeg, BuildArgs(source, s.a.encoder, prof), &limitedWriter{w: &stderr, n: 4096})
+	out, wait, err := startFFmpeg(ctx, s.a.ffmpeg, BuildArgs(source, ffEnc, prof), &limitedWriter{w: &stderr, n: 4096})
 	if err != nil {
 		return 0, err
 	}

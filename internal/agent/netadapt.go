@@ -27,9 +27,11 @@ const (
 )
 
 // netLadder lists the levels of an outside profile, best first.
+// Step 1 reduces bitrate at native resolution and FPS first so the in-process
+// hardware encoder can adapt instantaneously via ICodecAPI without resizing.
 func netLadder(p Profile) []Profile {
 	type f struct{ kbps, width, fps float64 }
-	steps := []f{{1, 1, 1}, {.65, .84, 1}, {.42, .67, .84}, {.28, .67, .67}, {.18, .5, .5}, {.12, .5, .34}}
+	steps := []f{{1, 1, 1}, {.65, 1, 1}, {.42, .67, .84}, {.28, .67, .67}, {.18, .5, .5}, {.12, .5, .34}}
 	out := make([]Profile, 0, len(steps))
 	for _, st := range steps {
 		q := p
@@ -129,11 +131,17 @@ func (n *netAdapt) limit(p Profile) Profile {
 // rtcpLoss reads the loss fraction from a compound RTCP packet's receiver
 // reports (the browser's view of our video).
 func rtcpLoss(b []byte) (float64, bool) {
+	loss, hasLoss, _ := parseRTCP(b)
+	return loss, hasLoss
+}
+
+// parseRTCP inspects a compound RTCP packet from a viewer for packet loss
+// reports (RR/SR) and instant keyframe requests (PLI/FIR).
+func parseRTCP(b []byte) (loss float64, hasLoss bool, wantKey bool) {
 	pkts, err := rtcp.Unmarshal(b)
 	if err != nil {
-		return 0, false
+		return 0, false, false
 	}
-	worst, ok := 0.0, false
 	for _, p := range pkts {
 		var reps []rtcp.ReceptionReport
 		switch r := p.(type) {
@@ -141,13 +149,15 @@ func rtcpLoss(b []byte) (float64, bool) {
 			reps = r.Reports
 		case *rtcp.SenderReport:
 			reps = r.Reports
+		case *rtcp.PictureLossIndication, *rtcp.FullIntraRequest:
+			wantKey = true
 		}
 		for _, rr := range reps {
-			ok = true
-			if f := float64(rr.FractionLost) / 256; f > worst {
-				worst = f
+			hasLoss = true
+			if f := float64(rr.FractionLost) / 256; f > loss {
+				loss = f
 			}
 		}
 	}
-	return worst, ok
+	return loss, hasLoss, wantKey
 }

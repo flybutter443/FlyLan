@@ -50,6 +50,9 @@ func supportsD3D11ZeroCopy(encoder string) bool {
 // ddagrab (CPU hwdownload + swscale) and then gdigrab.
 func defaultSourcesFor(encoder string) []string {
 	if runtime.GOOS == "windows" {
+		if isNativeEncoder(encoder) {
+			return []string{nativeSource, "ddagrab_gpu", "ddagrab", "gdigrab"}
+		}
 		if supportsD3D11ZeroCopy(encoder) || encoder == "libx264" {
 			return []string{"ddagrab_gpu", "ddagrab", "gdigrab"}
 		}

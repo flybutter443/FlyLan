@@ -1401,6 +1401,7 @@ const OFFLINE_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none
 function esc(v) { return String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 function sourceLabel(src, enc) {
+  if (src === 'dxgi_native') return '进程内 DXGI 零拷贝 (dxgi_native)';
   if (src === 'ddagrab_gpu') return /x264/.test(enc || '') ? 'DXGI 硬件缩放 (ddagrab_gpu)' : 'DXGI 显存零拷贝 (ddagrab_gpu)';
   if (src === 'ddagrab') return 'DXGI (ddagrab)';
   if (src === 'gdigrab') return 'GDI (gdigrab)';
@@ -1410,6 +1411,10 @@ function sourceLabel(src, enc) {
 // The encoder in words: CPU encoding is what makes a PC lag behind.
 function encoderLabel(enc) {
   if (!enc) return null;
+  if (enc === 'native_nvenc') return { text: 'N 卡原生硬编', title: '进程内零拷贝 NVENC 硬件编码（支持热调码率与按需关键帧）' };
+  if (enc === 'native_amf') return { text: 'A 卡原生硬编', title: '进程内零拷贝 AMF 硬件编码（支持热调码率与按需关键帧）' };
+  if (enc === 'native_qsv') return { text: '核显原生硬编', title: '进程内零拷贝 QSV 硬件编码（支持热调码率与按需关键帧）' };
+  if (enc === 'native_mf') return { text: '系统原生硬编', title: '进程内零拷贝 Media Foundation 硬件编码（支持热调码率与按需关键帧）' };
   if (/nvenc/.test(enc)) return { text: 'N 卡编码', title: enc };
   if (/amf/.test(enc)) return { text: 'A 卡编码', title: enc };
   if (/qsv/.test(enc)) return { text: '核显编码', title: enc };

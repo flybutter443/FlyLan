@@ -327,8 +327,8 @@ function consoleOrigin() {
   try { return new URL(document.referrer).origin; } catch { return ""; }
 }
 
-const encNames = { h264_nvenc: "N 卡硬件", h264_amf: "AMD 硬件", h264_qsv: "核显硬件", h264_mf: "系统硬件", libx264: "CPU" };
-const srcNames = { ddagrab_gpu: "DXGI 零拷贝", ddagrab: "DXGI", gdigrab: "GDI", test: "测试画面" };
+const encNames = { native_nvenc: "N 卡原生", native_amf: "AMD 原生", native_qsv: "核显原生", native_mf: "系统原生", h264_nvenc: "N 卡硬件", h264_amf: "AMD 硬件", h264_qsv: "核显硬件", h264_mf: "系统硬件", libx264: "CPU" };
+const srcNames = { dxgi_native: "进程内零拷贝", ddagrab_gpu: "DXGI 零拷贝", ddagrab: "DXGI", gdigrab: "GDI", test: "测试画面" };
 let state = { agents: [] };
 
 function semver(v) {
@@ -361,7 +361,7 @@ function versionCell(a) {
 
 // 画面: encoder + capture in one pill. CPU encoding is the slow path, so it
 // is amber with the reason in the tooltip.
-const hwEnc = { h264_nvenc: 1, h264_amf: 1, h264_qsv: 1, h264_mf: 1 };
+const hwEnc = { native_nvenc: 1, native_amf: 1, native_qsv: 1, native_mf: 1, h264_nvenc: 1, h264_amf: 1, h264_qsv: 1, h264_mf: 1 };
 function mediaCell(a) {
   if (!a.encoder && !a.source) return '<span class="pc-ver">–</span>';
   const enc = encNames[a.encoder] || a.encoder || "–";

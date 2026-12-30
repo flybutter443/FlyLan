@@ -9,7 +9,10 @@
 ## 核心特性
 
 - **局域网 WebRTC 直连（不经服务器）**：多屏缩略图默认 `960px · 30fps · 2Mbps`，点开单台即时切换 `1080p · 60fps · 8Mbps`，无人观看时自动停止编码、零空闲消耗。
-- **全平台显卡硬件编码 + 全 GPU 零拷贝管线**：Windows 被控端优先走 `ddagrab` → `scale_d3d11`（D3D11 VideoProcessor 显存内缩放与 NV12 转换）→ `h264_nvenc` / `h264_amf` / `h264_mf` 零拷贝直通管线（消除 `hwdownload` 回读，1080p/4K CPU 占用直降 70%+）；即使回退到 `libx264` 软编也能由 GPU 完成缩放与 NV12 转换，遇到双显卡笔记本或老旧驱动时自动无感降级到经典 DXGI / GDI 路径。
+- **进程内原生全 GPU 零拷贝引擎（v1.2.0）**：Windows 被控端内置纯 Go（`CGO_ENABLED=0`）原生媒体管线——单进程共享一次 **DXGI Desktop Duplication** 抓屏 → **D3D11 VideoProcessor** 显存内缩放与 BT.709 NV12 转换 → **Windows Media Foundation 硬件 MFT**（自动匹配 NVIDIA NVENC / AMD AMF / Intel QSV，支持双显卡笔记本按显示适配器 LUID 精准匹配）直出 H.264 Annex B 喂入 WebRTC，彻底摆脱 `ffmpeg.exe` 子进程管道与 FLV 拆包开销：
+  - **零重启热调码率与帧率**：外网丢包自适配或控制台修改画质时，直接通过 `ICodecAPI` 在运行中热改码率并动态调整帧节拍，不断流、不黑屏；分辨率变更亦在进程内毫秒级重建。
+  - **响应 WebRTC RTCP PLI/FIR 与切流按需瞬发关键帧**：监听浏览器 PLI/FIR 并在切换小图/高清/控制档位时立即触发硬件 IDR 关键帧，平时拉长周期 GOP（5 秒）大幅提升同等码率下的清晰度与弱网稳定性。
+  - **无缝兜底回退**：无硬件编码器、老旧驱动或特殊桌面环境时，自动无感回退至精简 `ffmpeg.exe` 管线（`ddagrab_gpu` → `ddagrab` → `gdigrab` + `libx264`）。
 - **Windows 系统服务级控制**：安装为 `FlyLanAgent` 系统服务，**开机即在线**，完整支持 Windows 登录界面、锁屏界面、UAC 提权弹窗及 `Ctrl+Alt+Del`（Session 0 SAS 管道）。
 - **外网无缝漫游 + 内置 TURN 中转**：检测到访问端位于局域网外时自动切换外网档位并按丢包/RTT 自适应降码率；NAT 穿透不通时通过 FlyButter 中心内建 STUN/TURN 中转（可配总带宽上限）。
 - **生产力控制工具**：双向剪贴板同步、单机/多机批量文件拖放（按落点自动投递到桌面或对应文件夹窗口）、游戏鼠标指针锁定、组合快捷键面板、自定义时段离线消息中心与响铃告警。

@@ -289,8 +289,13 @@ func (a *Agent) update(ctx context.Context, want string, peers []string) error {
 	}
 	targets := []target{{rel: agentFile, local: exe}}
 	// Only an ffmpeg we shipped next to the agent is replaced.
-	if filepath.Dir(a.ffmpeg) == filepath.Dir(exe) {
-		targets = append(targets, target{rel: ffmpegFile, local: a.ffmpeg})
+	if ff := a.ffmpeg; ff != "" {
+		if p, err := filepath.EvalSymlinks(ff); err == nil {
+			ff = p
+		}
+		if filepath.Dir(ff) == filepath.Dir(exe) {
+			targets = append(targets, target{rel: ffmpegFile, local: ff})
+		}
 	}
 	var todo []target
 	for _, t := range targets {
