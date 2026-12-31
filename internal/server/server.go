@@ -317,6 +317,26 @@ func (s *Server) Agents() []proto.AgentView {
 	return s.listLocked()
 }
 
+// ControllingAgents returns IDs of agents that currently have at least one
+// active remote-control viewer session (so automation plugins can defer
+// instead of fighting a live operator's mouse/keyboard).
+func (s *Server) ControllingAgents() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	seen := map[string]struct{}{}
+	out := make([]string, 0)
+	for _, sess := range s.sessions {
+		if sess != nil && sess.viewer != nil && sess.viewer.control && sess.agent != "" {
+			if _, ok := seen[sess.agent]; !ok {
+				seen[sess.agent] = struct{}{}
+				out = append(out, sess.agent)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // Rename sets the name shown on the wall; empty goes back to the PC's name.
 func (s *Server) Rename(id, alias string) bool {
 	s.mu.Lock()

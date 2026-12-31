@@ -21,7 +21,7 @@ import (
 
 const (
 	pluginID      = "fly.lan"
-	pluginVersion = "1.2.2-pre.4"
+	pluginVersion = "1.2.2-pre.5"
 	prefix        = "/p/" + pluginID
 )
 
@@ -111,7 +111,7 @@ func (w *worker) Invoke(ctx context.Context, method string, payload json.RawMess
 	}
 	switch method {
 	case "agent.list":
-		return marshal(map[string]any{"agents": w.hub.Agents()})
+		return marshal(map[string]any{"agents": w.hub.Agents(), "controlling": w.hub.ControllingAgents()})
 	case "agent.exec":
 		aid := strings.TrimSpace(in.AgentID)
 		if aid == "" {

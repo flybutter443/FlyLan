@@ -2,7 +2,7 @@
   "apiVersion": "v1",
   "id": "fly.lan",
   "name": "FlyLan 局域网远控",
-  "version": "1.2.2-pre.4",
+  "version": "1.2.2-pre.5",
   "package": {
     "id": "flylan",
     "name": "FlyLan",
