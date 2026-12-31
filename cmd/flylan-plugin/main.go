@@ -21,7 +21,7 @@ import (
 
 const (
 	pluginID      = "fly.lan"
-	pluginVersion = "1.2.1"
+	pluginVersion = "1.2.2-pre.1"
 	prefix        = "/p/" + pluginID
 )
 
@@ -96,17 +96,31 @@ func newWorker(dir string) (*worker, error) {
 
 func (w *worker) Invoke(ctx context.Context, method string, payload json.RawMessage) (json.RawMessage, error) {
 	var in struct {
-		Origin  string         `json:"origin"`
-		ID      string         `json:"id"`
-		Name    string         `json:"name"`
-		Host    *string        `json:"host"`
-		CapKbps *int           `json:"capKbps"`
-		Alerts  *alertSettings `json:"alerts"`
+		Origin  string          `json:"origin"`
+		ID      string          `json:"id"`
+		Name    string          `json:"name"`
+		Host    *string         `json:"host"`
+		CapKbps *int            `json:"capKbps"`
+		Alerts  *alertSettings  `json:"alerts"`
+		AgentID string          `json:"agentId"`
+		Action  string          `json:"action"`
+		Params  json.RawMessage `json:"params"`
 	}
 	if len(payload) > 0 {
 		_ = json.Unmarshal(payload, &in)
 	}
 	switch method {
+	case "agent.list":
+		return marshal(map[string]any{"agents": w.hub.Agents()})
+	case "agent.exec":
+		aid := strings.TrimSpace(in.AgentID)
+		if aid == "" {
+			aid = strings.TrimSpace(in.ID)
+		}
+		if aid == "" || strings.TrimSpace(in.Action) == "" {
+			return nil, errors.New("agentId and action are required")
+		}
+		return w.hub.ExecAgent(ctx, aid, strings.TrimSpace(in.Action), in.Params)
 	case "wall.state":
 		agents := w.hub.Agents()
 		online := 0

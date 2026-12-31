@@ -391,6 +391,8 @@ func (a *Agent) handle(m proto.Message) {
 		}
 	case proto.TypeSnap:
 		go a.handleSnap(m.Session, m.Snap)
+	case proto.TypeExec:
+		go a.handleExec(m.Session, m.ExecReq)
 	}
 }
 

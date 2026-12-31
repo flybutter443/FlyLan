@@ -68,6 +68,7 @@ type Server struct {
 	updates   map[string]*updateJob // agents told to update, by id
 	snaps     map[string]*snapWaiter
 	snapCache map[string]cachedSnap
+	execs     map[string]*execWaiter
 	saveDue   bool
 	quality   proto.Quality            // 画质 settings for all PCs (0.8.0), persisted
 	pcs       map[string]proto.Quality // single-PC settings by agent id (0.9.0)
@@ -96,7 +97,7 @@ type session struct {
 func New(cfg Config) *Server {
 	s := &Server{cfg: cfg, logf: cfg.Logf, known: map[string]*proto.AgentView{}, agents: map[string]*conn{},
 		viewers: map[*conn]struct{}{}, sessions: map[string]*session{}, updates: map[string]*updateJob{},
-		snaps: map[string]*snapWaiter{}, snapCache: map[string]cachedSnap{}}
+		snaps: map[string]*snapWaiter{}, snapCache: map[string]cachedSnap{}, execs: map[string]*execWaiter{}}
 	if s.logf == nil {
 		s.logf = func(string, ...any) {}
 	}
@@ -522,6 +523,7 @@ func (s *Server) dropAgentLocked(a *conn) {
 		delete(s.agents, a.id)
 	}
 	s.failAgentSnapsLocked(a.id)
+	s.failAgentExecsLocked(a.id)
 	for id, se := range s.sessions {
 		if se.agent == a.id {
 			se.viewer.post(proto.Message{Type: proto.TypeClose, Session: se.viewerLocal, Agent: a.id})
@@ -535,6 +537,10 @@ func (s *Server) fromAgent(agentID string, m proto.Message) {
 	defer s.mu.Unlock()
 	if m.Type == proto.TypeSnap {
 		s.deliverSnapLocked(agentID, m)
+		return
+	}
+	if m.Type == proto.TypeExec {
+		s.deliverExecLocked(agentID, m)
 		return
 	}
 	if m.Type == proto.TypeUpdate {

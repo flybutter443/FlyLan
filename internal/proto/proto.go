@@ -3,6 +3,8 @@
 // directly, the server only passes offers and answers along.
 package proto
 
+import "encoding/json"
+
 // Message is the envelope for every signalling message. Unused fields are
 // omitted, so each type only carries what it needs.
 type Message struct {
@@ -44,6 +46,22 @@ type Message struct {
 	// Snap (snap, server ↔ agent; 1.1.0) asks an agent for one still JPEG
 	// frame (for the state recognition service) and carries the reply back.
 	Snap *Snap `json:"snap,omitempty"`
+	// ExecReq / ExecResp (exec, server ↔ agent; 1.2.2) carry thin automation
+	// primitives for sibling plugins (e.g. flow.script), correlated by Session.
+	ExecReq  *ExecReq  `json:"execReq,omitempty"`
+	ExecResp *ExecResp `json:"execResp,omitempty"`
+}
+
+// ExecReq asks an agent to perform one atomic desktop/system primitive.
+type ExecReq struct {
+	Action string          `json:"action"`
+	Params json.RawMessage `json:"params,omitempty"`
+}
+
+// ExecResp returns the JSON result or error for one ExecReq.
+type ExecResp struct {
+	Data  json.RawMessage `json:"data,omitempty"`
+	Error string          `json:"error,omitempty"`
 }
 
 // Snap carries a still-frame request (server → agent) or reply (agent →
@@ -215,6 +233,8 @@ const (
 	TypeQuality = "quality"
 	// TypeSnap asks an agent for a single still JPEG frame and returns it (1.1.0).
 	TypeSnap = "snap"
+	// TypeExec carries one automation primitive request/reply (1.2.2).
+	TypeExec = "exec"
 )
 
 // AgentInfo is what an agent says about itself when it connects.
