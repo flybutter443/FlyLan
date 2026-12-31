@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -15,7 +16,13 @@ import (
 )
 
 func TestExecAgentRoundTrip(t *testing.T) {
-	srv := New(Config{DataDir: t.TempDir(), AgentToken: "tok"})
+	dir, err := os.MkdirTemp("", "flylan-exec-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { time.Sleep(250 * time.Millisecond); _ = os.RemoveAll(dir) })
+
+	srv := New(Config{DataDir: dir, AgentToken: "tok"})
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
 
