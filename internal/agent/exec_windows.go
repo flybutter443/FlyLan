@@ -244,12 +244,7 @@ func execScreenSize() (int, int) {
 }
 
 func execSnapPNG(region []int) (map[string]any, error) {
-	var bgra []byte
-	var sw, sh int
-	var capErr error
-	onDesk(func() {
-		bgra, sw, sh, capErr = grabDesktopBGRA()
-	})
+	bgra, sw, sh, _, _, capErr := grabDesktopBGRAOnDesk(false)
 	if capErr != nil {
 		return nil, capErr
 	}
@@ -317,12 +312,7 @@ func execCheckPixel(x, y int, colorHex string, tol int) (map[string]any, error) 
 	if err1 != nil || err2 != nil || err3 != nil {
 		return nil, fmt.Errorf("invalid hex color: %s", colorHex)
 	}
-	var bgra []byte
-	var sw, sh int
-	var capErr error
-	onDesk(func() {
-		bgra, sw, sh, capErr = grabDesktopBGRA()
-	})
+	bgra, sw, sh, _, _, capErr := grabDesktopBGRAOnDesk(false)
 	if capErr != nil {
 		return nil, capErr
 	}

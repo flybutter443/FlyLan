@@ -2,7 +2,7 @@
   "apiVersion": "v1",
   "id": "fly.lan",
   "name": "FlyLan 局域网远控",
-  "version": "1.2.2-pre.2",
+  "version": "1.2.2-pre.3",
   "kernel": ">=0.8.7",
   "runtime": 2,
   "description": "局域网多机实时画面与超低延迟远程控制：在被控 Windows 电脑安装被控端（控制台一键下载预配置安装包），一页同时监看多台电脑实时画面，点开任意一台 1080p60 高清查看与远程控制键鼠。内置进程内原生全 GPU 零拷贝采集与硬件编码引擎（DXGI 共享单次抓屏 + D3D11 显存缩放 + Media Foundation 硬件 MFT，支持 NVENC/AMF/QSV，不断流热调码率与帧率、响应 WebRTC PLI/FIR 与切流按需瞬发关键帧，无硬件编码时自动无缝回退 FFmpeg）；支持独立画质调节、剪贴板同步、文件拖放与批量群发。控制台与独立多屏页全面适配 FlyButter 主题风格与自定义主题色；内置状态识别接口（/api/state/*，配合 state-service 支持纯规则与 YOLO 状态标签及按状态筛选）。局域网内 WebRTC 直连不经服务器；外网访问自动切换自适应码率并支持中心 TURN 中转。被控端以 Windows 系统服务运行，支持开机在线、锁屏、登录界面与 UAC 弹窗控制，跟随插件自动签名更新，并支持自定义时段离线消息中心与铃声告警。",
